@@ -51,6 +51,13 @@
   .stage-pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; align-items: center; font-size: 12.5px; color: #a9a4b8; }
   .stage-pick button { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; border-radius: 9px; min-width: 34px; padding: 6px 8px; font-weight: 800; cursor: pointer; }
   .stage-pick button.sel { background: #ffd23f; color: #111; border-color: #ffd23f; }
+  .diff-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+  .diff-pick button { border: 2px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; border-radius: 12px; padding: 8px 4px; font-weight: 800; font-size: 14px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .diff-pick button small { font-size: 10.5px; font-weight: 600; color: #a9a4b8; }
+  .diff-pick button.sel { border-color: #ffd23f; background: rgba(255,210,63,.14); }
+  .diff-pick button.sel small { color: #ffe58a; }
+  .diff-pick button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .diff-desc { font-size: 12px; color: #cfc9dc; margin-top: 6px; min-height: 1.2em; }
   .stage-pick button:focus-visible, .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .coin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px;
     background: radial-gradient(circle at 35% 35%, #fff6c2, #ffcf33 50%, #c98a00); border: 1px solid #8a5a00; }
@@ -126,6 +133,8 @@
           <li>도로 위 <b>게이트</b>를 골라 통과해 무기 강화</li>
         </ul>
         <div class="meta" id="metaBox"></div>
+        <div class="diff-pick" id="diffPick" role="radiogroup" aria-label="난이도"></div>
+        <div class="diff-desc" id="diffDesc"></div>
         <div class="stage-pick" id="stagePick"></div>
         <div class="start-row">
           <button class="btn ghost" id="startShop">🛒 상점</button>
@@ -398,16 +407,24 @@ function stageCfg(n) {
 // ---------- State ----------
 let S;
 // ---------- Permanent progress (kept across runs; private cloud save + browser fallback) ----------
+const DIFFS = {
+  easy:   { name: '쉬움',   icon: '🙂', speed: 0.75, spawn: 0.75, obs: 1.4,  hp: 2,  boss: 0.7, coin: 0.8, desc: '적이 느리고 적게 나와요 · 하트 +2' },
+  normal: { name: '보통',   icon: '😎', speed: 1,    spawn: 1,    obs: 1,    hp: 0,  boss: 1,   coin: 1,   desc: '기본 난이도' },
+  hard:   { name: '어려움', icon: '🔥', speed: 1.25, spawn: 1.3,  obs: 0.75, hp: -1, boss: 1.4, coin: 1.5, desc: '빠르고 많아요 · 하트 -1 · 코인 ×1.5' },
+};
+const DIFF = () => DIFFS[(S && S.diff) || META.diff] || DIFFS.normal;
 const META_KEY = 'pbr_meta_v1';
 function freshMeta() {
   return { v: 1, coins: 0, owned: { pistol: 1 }, perm: { hp: 0, thinner: 0, ammo: 0, coin: 0 }, equip: 'pistol',
-    bestScore: 0, bestStage: 0, runs: 0, totalCoins: 0, startStage: 0, savedAt: 0 };
+    bestScore: 0, bestStage: 0, runs: 0, totalCoins: 0, startStage: 0, savedAt: 0,
+    diff: 'normal', bestByDiff: { easy: 0, normal: 0, hard: 0 } };
 }
 function loadMeta() {
   let m = null;
   try { const j = localStorage.getItem(META_KEY); if (j) m = JSON.parse(j); } catch (e) {}
   m = Object.assign(freshMeta(), m || {});
   m.perm = Object.assign(freshMeta().perm, m.perm);
+  m.bestByDiff = Object.assign(freshMeta().bestByDiff, m.bestByDiff);
   try { m.bestScore = Math.max(m.bestScore, +localStorage.getItem('pbr_best') || 0); } catch (e) {}
   return m;
 }
@@ -459,14 +476,16 @@ function newRun() {
     perm: META.perm, runCoins: 0,
   };
   S.stage = Math.min(META.startStage, META.bestStage);
-  S.maxHp = 5 + S.perm.hp; S.hp = S.maxHp;
+  S.diff = META.diff;
+  S.maxHp = Math.max(3, 5 + S.perm.hp + DIFF().hp); S.hp = S.maxHp;
   S.thinner = 8 + S.perm.thinner * 3;
 }
 let G; // per-stage
 function newStage() {
   clearSpriteCache();   // only this stage's colours get rebuilt, keeps memory low on phones
   playMusic('bgm_stage');
-  const cfg = stageCfg(S.stage);
+  const D = DIFF(), base = stageCfg(S.stage);
+  const cfg = { ...base, speed: base.speed * D.speed, rate: base.rate * D.spawn };
   G = {
     cfg, t: 0, dist: 0, spawnT: 1.2, gateT: 6, fireT: 0,
     px: 0, tx: 0, py: H - 150,
@@ -477,7 +496,7 @@ function newStage() {
   // the starting paint should be useful
   const firstPrim = PRIMS.find(p => cfg.target & p);
   S.paint = firstPrim;
-  S.maxHp = 5 + S.perm.hp;
+  S.maxHp = Math.max(3, 5 + S.perm.hp + DIFF().hp);
   S.thinner = Math.max(S.thinner, 6 + S.perm.thinner * 3);
   S.extra = Math.max(S.extra, S.perm.ammo);
   S.weapon = S.equip;
@@ -743,8 +762,8 @@ function spawnBoss() {
   const kind = BOSS_ORDER[S.stage % BOSS_ORDER.length], B = BOSSES[kind];
   const startMasks = PRIMS.filter(p => p !== G.cfg.target);
   G.boss = {
-    kind, wx: 0, y: HORIZON + 100, r: 62 * B.size, speed: 11 + S.stage * 1.5,
-    mask: pick([0, ...startMasks]), hp: 5 + S.stage, maxHp: 5 + S.stage, flash: 0, wob: 0, hitCd: 0,
+    kind, wx: 0, y: HORIZON + 100, r: 62 * B.size, speed: (11 + S.stage * 1.5) * DIFF().speed,
+    mask: pick([0, ...startMasks]), hp: Math.max(3, Math.round((5 + S.stage) * DIFF().boss)), maxHp: Math.max(3, Math.round((5 + S.stage) * DIFF().boss)), flash: 0, wob: 0, hitCd: 0,
     actT: 2.5, mirrorUp: false, mirrorT: 3, shiftT: 2.5,
   };
   G.bossBanner = 3.2;
@@ -759,7 +778,7 @@ function bossMasks() {
 
 // ---------- Effects ----------
 function gainCoins(n, x, y) {
-  n = Math.round(n * (1 + 0.15 * (S.perm.coin || 0)));
+  n = Math.max(1, Math.round(n * (1 + 0.15 * (S.perm.coin || 0)) * DIFF().coin));
   S.coins += n; S.runCoins = (S.runCoins || 0) + n; META.totalCoins += n;
   syncMeta();
   if (x !== undefined) G.coinFx.push({ x, y, n, t: 0 });
@@ -991,7 +1010,7 @@ function update(dt) {
     G.gateT -= dt;
     if (G.gateT <= 0 && G.dist < 0.92) { spawnGate(); G.gateT = rnd(7, 10); G.obsT = Math.max(G.obsT, 2.5); }
     G.obsT -= dt;
-    if (G.obsT <= 0 && G.dist < 0.9) { spawnObstacle(); G.obsT = rnd(5.5, 8.5) - Math.min(2, S.stage * .3); }
+    if (G.obsT <= 0 && G.dist < 0.9) { spawnObstacle(); G.obsT = (rnd(5.5, 8.5) - Math.min(2, S.stage * .3)) * DIFF().obs; }
     if (G.dist >= 1) spawnBoss();
   }
 
@@ -1686,7 +1705,7 @@ function drawHUD() {
   ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(tx, ty, 24, 0, 7); ctx.fill();
   ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
   ctx.textAlign = 'left'; ctx.fillStyle = '#b8b0d6'; ctx.font = '800 11px system-ui, sans-serif';
-  ctx.fillText(`STAGE ${S.stage + 1}  ·  목표 색`, 74, 28);
+  ctx.fillText(`STAGE ${S.stage + 1}  ·  ${DIFF().icon} ${DIFF().name}  ·  목표 색`, 74, 28);
   ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui, sans-serif';
   ctx.fillText(COLOR[target].name, 74, 54);
   const nameW = ctx.measureText(COLOR[target].name).width;
@@ -1799,15 +1818,23 @@ document.getElementById('startShop').addEventListener('click', () => { initAudio
 function renderStartMeta() {
   const box = document.getElementById('metaBox'), pick = document.getElementById('stagePick');
   const owned = Object.keys(META.owned).length;
+  const D = DIFFS[META.diff] || DIFFS.normal, best = META.bestByDiff[META.diff] || 0;
   box.innerHTML = `<span><span class="coin"></span><b>${META.coins.toLocaleString()}</b></span>`
-    + (META.runs ? `<span>🏆 최고 <b>${META.bestScore.toLocaleString()}</b></span><span>🚩 최고 <b>STAGE ${META.bestStage + 1}</b></span>` : '')
-    + (owned > 1 ? `<span>🔫 무기 <b>${owned}</b>/8</span>` : '');
+    + (META.runs ? `<span>🏆 ${D.name} 최고 <b>${best.toLocaleString()}</b></span><span>🚩 최고 <b>STAGE ${META.bestStage + 1}</b></span>` : '')
+    + (owned > 1 ? `<span>🔫 무기 <b>${owned}</b>/${Object.keys(WEAPONS).length}</span>` : '');
+  document.getElementById('diffPick').innerHTML = Object.entries(DIFFS).map(([k, d]) =>
+    `<button data-df="${k}" role="radio" aria-checked="${META.diff === k}" class="${META.diff === k ? 'sel' : ''}">${d.icon} ${d.name}<small>코인 ×${d.coin}</small></button>`).join('');
+  document.getElementById('diffDesc').textContent = D.desc;
   const max = Math.min(META.bestStage, 11);
   if (max < 1) { pick.innerHTML = ''; return; }
   META.startStage = Math.min(META.startStage, max);
   pick.innerHTML = '시작 스테이지' + Array.from({ length: max + 1 }, (_, i) =>
     `<button data-st="${i}" class="${META.startStage === i ? 'sel' : ''}" aria-label="스테이지 ${i + 1}부터 시작">${i + 1}</button>`).join('');
 }
+document.getElementById('diffPick').addEventListener('click', e => {
+  const b = e.target.closest('[data-df]'); if (!b) return;
+  META.diff = b.dataset.df; saveMeta(); renderStartMeta();
+});
 document.getElementById('stagePick').addEventListener('click', e => {
   const b = e.target.closest('[data-st]'); if (!b) return;
   META.startStage = +b.dataset.st; saveMeta(); renderStartMeta();
@@ -1823,11 +1850,12 @@ function stageClear() {
   gainCoins(coinBonus);
   META.bestStage = Math.max(META.bestStage, S.stage + 1);
   META.bestScore = Math.max(META.bestScore, S.score);
+  META.bestByDiff[S.diff] = Math.max(META.bestByDiff[S.diff] || 0, S.score);
   saveMeta(true);
   const nextCfg = stageCfg(S.stage + 1);
   msgTitle.textContent = `STAGE ${S.stage + 1} 클리어! 🎉`;
   msgBody.innerHTML = `<p>체력 보너스 +${bonus}</p><div class="big">${S.score.toLocaleString()}</div>
-    <p class="coinline"><span class="coin"></span> 클리어 보상 <b>+${Math.round(coinBonus * (1 + 0.15 * (S.perm.coin || 0)))}</b> · 보유 <b>${S.coins}</b></p>
+    <p class="coinline"><span class="coin"></span> 클리어 보상 <b>+${Math.max(1, Math.round(coinBonus * (1 + 0.15 * (S.perm.coin || 0)) * DIFF().coin))}</b> · 보유 <b>${S.coins}</b></p>
     <p>다음 목표: ${dot(nextCfg.target)} <b style="color:#fff">${COLOR[nextCfg.target].name}</b> (${mixName(nextCfg.target)})</p>`;
   msgBtn.textContent = '🛒 상점 열기';
   msgAction = () => openShop('stage');
@@ -1839,14 +1867,15 @@ function stageClear() {
 function gameOver() {
   G.over = true;
   stopMusic(0.3); sfx('over', .9);
-  const newBest = S.score > META.bestScore;
+  const newBest = S.score > (META.bestByDiff[S.diff] || 0);
+  META.bestByDiff[S.diff] = Math.max(META.bestByDiff[S.diff] || 0, S.score);
   META.bestScore = Math.max(META.bestScore, S.score);
   META.bestStage = Math.max(META.bestStage, S.stage);
   META.runs++;
   syncMeta(); saveMeta(true);
   msgTitle.textContent = '게임 오버';
-  msgBody.innerHTML = `<p>STAGE ${S.stage + 1} 까지 도달</p><div class="big">${S.score.toLocaleString()}</div>
-    <p>${newBest ? '🏆 <b style="color:#ffd23f">최고 기록 갱신!</b>' : '최고 기록 ' + META.bestScore.toLocaleString()}</p>
+  msgBody.innerHTML = `<p>${DIFF().icon} ${DIFF().name} · STAGE ${S.stage + 1} 까지 도달</p><div class="big">${S.score.toLocaleString()}</div>
+    <p>${newBest ? '🏆 <b style="color:#ffd23f">' + DIFF().name + ' 최고 기록 갱신!</b>' : DIFF().name + ' 최고 기록 ' + (META.bestByDiff[S.diff] || 0).toLocaleString()}</p>
     <p class="coinline"><span class="coin"></span> 이번 판 <b>+${S.runCoins || 0}</b> · 보유 <b>${S.coins}</b></p>
     <p style="font-size:12.5px">코인과 업그레이드는 그대로 남아요. 강해져서 다시 도전!</p>`;
   msgBtn.textContent = '다시 하기';
