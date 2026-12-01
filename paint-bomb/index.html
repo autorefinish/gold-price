@@ -42,6 +42,16 @@
   .mix div { background: rgba(255,255,255,.06); border-radius: 8px; padding: 6px 2px; }
   .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; border: 1px solid rgba(0,0,0,.4); }
   .hidden { display: none !important; }
+  .start-row { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+  .start-row .btn { margin-top: 0; }
+  .btn.ghost { background: rgba(255,255,255,.12); color: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; font-size: 13px; color: #d8d2ec; }
+  .meta > span { background: rgba(255,255,255,.07); border-radius: 999px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 5px; }
+  .meta b { color: #fff; font-variant-numeric: tabular-nums; }
+  .stage-pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; align-items: center; font-size: 12.5px; color: #a9a4b8; }
+  .stage-pick button { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; border-radius: 9px; min-width: 34px; padding: 6px 8px; font-weight: 800; cursor: pointer; }
+  .stage-pick button.sel { background: #ffd23f; color: #111; border-color: #ffd23f; }
+  .stage-pick button:focus-visible, .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .coin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px;
     background: radial-gradient(circle at 35% 35%, #fff6c2, #ffcf33 50%, #c98a00); border: 1px solid #8a5a00; }
   .coinline { color: #ffe58a !important; }
@@ -115,7 +125,12 @@
           <li>폭발 범위가 있어 <b>주변 적도 같이 칠해짐</b></li>
           <li>도로 위 <b>게이트</b>를 골라 통과해 무기 강화</li>
         </ul>
-        <button class="btn" id="startBtn">게임 시작</button>
+        <div class="meta" id="metaBox"></div>
+        <div class="stage-pick" id="stagePick"></div>
+        <div class="start-row">
+          <button class="btn ghost" id="startShop">🛒 상점</button>
+          <button class="btn" id="startBtn">게임 시작</button>
+        </div>
       </div>
     </div>
 
@@ -139,7 +154,10 @@
       <div class="card">
         <h2 id="msgTitle"></h2>
         <div id="msgBody"></div>
-        <button class="btn" id="msgBtn"></button>
+        <div class="start-row">
+          <button class="btn ghost hidden" id="msgBtn2"></button>
+          <button class="btn" id="msgBtn"></button>
+        </div>
       </div>
     </div>
   </div>
@@ -375,14 +393,70 @@ function stageCfg(n) {
 
 // ---------- State ----------
 let S;
+// ---------- Permanent progress (kept across runs; private cloud save + browser fallback) ----------
+const META_KEY = 'pbr_meta_v1';
+function freshMeta() {
+  return { v: 1, coins: 0, owned: { pistol: 1 }, perm: { hp: 0, thinner: 0, ammo: 0, coin: 0 }, equip: 'pistol',
+    bestScore: 0, bestStage: 0, runs: 0, totalCoins: 0, startStage: 0, savedAt: 0 };
+}
+function loadMeta() {
+  let m = null;
+  try { const j = localStorage.getItem(META_KEY); if (j) m = JSON.parse(j); } catch (e) {}
+  m = Object.assign(freshMeta(), m || {});
+  m.perm = Object.assign(freshMeta().perm, m.perm);
+  try { m.bestScore = Math.max(m.bestScore, +localStorage.getItem('pbr_best') || 0); } catch (e) {}
+  return m;
+}
+let META = loadMeta();
+let cloudDb = null, cloudUid = null, metaTimer = null, metaSaving = false, metaPending = false;
+function saveMeta(now) {
+  clearTimeout(metaTimer);
+  if (!now) { metaTimer = setTimeout(() => saveMeta(true), 1500); return; }
+  META.savedAt = Date.now();
+  const json = JSON.stringify(META);
+  try { localStorage.setItem(META_KEY, json); } catch (e) {}
+  if (!cloudDb || !cloudUid) return;
+  if (metaSaving) { metaPending = true; return; }
+  metaSaving = true;
+  cloudDb.doc('data/users/' + cloudUid + '/meta').set({ json, savedAt: META.savedAt })
+    .catch(() => {}).finally(() => { metaSaving = false; if (metaPending) { metaPending = false; saveMeta(true); } });
+}
+async function connectCloud() {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const [d, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!d || !user) return;
+    const id = await user.id(); if (!id) return;
+    cloudDb = d; cloudUid = id;
+    const snap = await d.doc('data/users/' + id + '/meta').get();
+    if (snap.exists) {
+      const remote = JSON.parse(snap.data().json);
+      if ((remote.savedAt || 0) > (META.savedAt || 0) && !S) {   // never swap saves mid-run
+        META = Object.assign(freshMeta(), remote); META.perm = Object.assign(freshMeta().perm, META.perm);
+        try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {}
+        renderStartMeta();
+        return;
+      }
+    }
+    if (META.savedAt) saveMeta(true);
+  } catch (e) { /* stay on browser save */ }
+}
+// the run shares owned/perm objects with META, so only the scalars need copying back
+function syncMeta() { if (!S) return; META.coins = S.coins; META.equip = S.equip; saveMeta(); }
+window.addEventListener('pagehide', () => { syncMeta(); saveMeta(true); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { syncMeta(); saveMeta(true); } });
+
 function newRun() {
   S = {
     stage: 0, score: 0, hp: 5, maxHp: 5,
     weapon: 'pistol', extra: 0, rateMul: 1, splashMul: 1,
     thinner: 8, paint: R, seen: {},
-    coins: 0, equip: 'pistol', owned: { pistol: 1 },        // owned: weapon -> level (1..5)
-    perm: { hp: 0, thinner: 0, ammo: 0 },
+    coins: META.coins, equip: META.equip, owned: META.owned,   // owned: weapon -> level (1..10), shared with META
+    perm: META.perm, runCoins: 0,
   };
+  S.stage = Math.min(META.startStage, META.bestStage);
+  S.maxHp = 5 + S.perm.hp; S.hp = S.maxHp;
+  S.thinner = 8 + S.perm.thinner * 3;
 }
 let G; // per-stage
 function newStage() {
@@ -572,7 +646,9 @@ function bossMasks() {
 
 // ---------- Effects ----------
 function gainCoins(n, x, y) {
-  S.coins += n;
+  n = Math.round(n * (1 + 0.15 * (S.perm.coin || 0)));
+  S.coins += n; S.runCoins = (S.runCoins || 0) + n; META.totalCoins += n;
+  syncMeta();
   if (x !== undefined) G.coinFx.push({ x, y, n, t: 0 });
 }
 function addText(x, y, s, col, size = 18, life = 0.9, pop = false) { G.texts.push({ x, y, s, col, size, life, max: life, pop }); }
@@ -1413,7 +1489,9 @@ function drawHUD() {
 // ---------- Screens ----------
 const startScreen = document.getElementById('startScreen');
 const msgScreen = document.getElementById('msgScreen');
-const msgTitle = document.getElementById('msgTitle'), msgBody = document.getElementById('msgBody'), msgBtn = document.getElementById('msgBtn');
+const msgTitle = document.getElementById('msgTitle'), msgBody = document.getElementById('msgBody'), msgBtn = document.getElementById('msgBtn'), msgBtn2 = document.getElementById('msgBtn2');
+let msgAction2 = null;
+msgBtn2.addEventListener('click', () => { msgScreen.classList.add('hidden'); msgAction2 && msgAction2(); });
 let msgAction = null;
 msgBtn.addEventListener('click', () => { msgScreen.classList.add('hidden'); msgAction && msgAction(); });
 
@@ -1421,14 +1499,34 @@ const dot = m => `<span class="dot" style="background:${COLOR[m].hex}"></span>`;
 document.getElementById('mixChart').innerHTML = [[R, Y], [Y, B], [R, B]].map(([a, b]) =>
   `<div>${dot(a)}+${dot(b)} = ${dot(a | b)} ${COLOR[a | b].name}</div>`).join('');
 
-document.getElementById('startBtn').addEventListener('click', async () => {
+async function startRun() {
   initAudio();
-  startScreen.classList.add('hidden');
+  startScreen.classList.add('hidden'); shopScreen.classList.add('hidden'); msgScreen.classList.add('hidden');
   await assetsReady;
   newRun(); newStage();
   controls.classList.remove('hidden');
   document.getElementById('muteBtn').classList.remove('hidden');
+}
+document.getElementById('startBtn').addEventListener('click', startRun);
+document.getElementById('startShop').addEventListener('click', () => { initAudio(); openShop('menu'); });
+function renderStartMeta() {
+  const box = document.getElementById('metaBox'), pick = document.getElementById('stagePick');
+  const owned = Object.keys(META.owned).length;
+  box.innerHTML = `<span><span class="coin"></span><b>${META.coins.toLocaleString()}</b></span>`
+    + (META.runs ? `<span>🏆 최고 <b>${META.bestScore.toLocaleString()}</b></span><span>🚩 최고 <b>STAGE ${META.bestStage + 1}</b></span>` : '')
+    + (owned > 1 ? `<span>🔫 무기 <b>${owned}</b>/8</span>` : '');
+  const max = Math.min(META.bestStage, 11);
+  if (max < 1) { pick.innerHTML = ''; return; }
+  META.startStage = Math.min(META.startStage, max);
+  pick.innerHTML = '시작 스테이지' + Array.from({ length: max + 1 }, (_, i) =>
+    `<button data-st="${i}" class="${META.startStage === i ? 'sel' : ''}" aria-label="스테이지 ${i + 1}부터 시작">${i + 1}</button>`).join('');
+}
+document.getElementById('stagePick').addEventListener('click', e => {
+  const b = e.target.closest('[data-st]'); if (!b) return;
+  META.startStage = +b.dataset.st; saveMeta(); renderStartMeta();
 });
+renderStartMeta();
+connectCloud();
 
 function stageClear() {
   G.cleared = true;
@@ -1436,13 +1534,17 @@ function stageClear() {
   S.score += bonus;
   const coinBonus = 30 + S.stage * 10 + S.hp * 5;
   gainCoins(coinBonus);
+  META.bestStage = Math.max(META.bestStage, S.stage + 1);
+  META.bestScore = Math.max(META.bestScore, S.score);
+  saveMeta(true);
   const nextCfg = stageCfg(S.stage + 1);
   msgTitle.textContent = `STAGE ${S.stage + 1} 클리어! 🎉`;
   msgBody.innerHTML = `<p>체력 보너스 +${bonus}</p><div class="big">${S.score.toLocaleString()}</div>
-    <p class="coinline"><span class="coin"></span> 클리어 보상 <b>+${coinBonus}</b> · 보유 <b>${S.coins}</b></p>
+    <p class="coinline"><span class="coin"></span> 클리어 보상 <b>+${Math.round(coinBonus * (1 + 0.15 * (S.perm.coin || 0)))}</b> · 보유 <b>${S.coins}</b></p>
     <p>다음 목표: ${dot(nextCfg.target)} <b style="color:#fff">${COLOR[nextCfg.target].name}</b> (${mixName(nextCfg.target)})</p>`;
   msgBtn.textContent = '🛒 상점 열기';
-  msgAction = openShop;
+  msgAction = () => openShop('stage');
+  msgBtn2.classList.add('hidden');
   msgScreen.classList.remove('hidden');
   stopMusic(0.3);
   sfx('clear', .9, () => { beep(523, .15, 'triangle', .06); setTimeout(() => beep(659, .15, 'triangle', .06), 150); setTimeout(() => beep(784, .3, 'triangle', .06), 300); });
@@ -1450,12 +1552,21 @@ function stageClear() {
 function gameOver() {
   G.over = true;
   stopMusic(0.3); sfx('over', .9);
-  let best = 0;
-  try { best = +localStorage.getItem('pbr_best') || 0; if (S.score > best) { best = S.score; localStorage.setItem('pbr_best', best); } } catch (e) {}
+  const newBest = S.score > META.bestScore;
+  META.bestScore = Math.max(META.bestScore, S.score);
+  META.bestStage = Math.max(META.bestStage, S.stage);
+  META.runs++;
+  syncMeta(); saveMeta(true);
   msgTitle.textContent = '게임 오버';
-  msgBody.innerHTML = `<p>STAGE ${S.stage + 1} 까지 도달</p><div class="big">${S.score.toLocaleString()}</div><p>최고 기록 ${best.toLocaleString()}</p>`;
+  msgBody.innerHTML = `<p>STAGE ${S.stage + 1} 까지 도달</p><div class="big">${S.score.toLocaleString()}</div>
+    <p>${newBest ? '🏆 <b style="color:#ffd23f">최고 기록 갱신!</b>' : '최고 기록 ' + META.bestScore.toLocaleString()}</p>
+    <p class="coinline"><span class="coin"></span> 이번 판 <b>+${S.runCoins || 0}</b> · 보유 <b>${S.coins}</b></p>
+    <p style="font-size:12.5px">코인과 업그레이드는 그대로 남아요. 강해져서 다시 도전!</p>`;
   msgBtn.textContent = '다시 하기';
-  msgAction = () => { newRun(); newStage(); };
+  msgAction = startRun;
+  msgBtn2.textContent = '🛒 상점';
+  msgBtn2.classList.remove('hidden');
+  msgAction2 = () => openShop('menu');
   msgScreen.classList.remove('hidden');
 }
 
@@ -1478,25 +1589,33 @@ const WEAPON_DESC = {
   pistol: '균형 잡힌 기본 무기', shotgun: '3갈래 확산', gatling: '아주 빠른 연사', bazooka: '큰 폭발 범위',
   laser: '일렬로 관통', homing: '2발 자동 추적', bounce: '최대 3번 튕김', roller: '넓은 가로 물결',
 };
-const MAX_LV = 5;
+const MAX_LV = 10;
 const upCost = lv => 40 * lv;
 const PERKS = [
-  { id: 'hp', icon: '❤️', name: '최대 체력 +1', desc: lv => `하트 ${5 + lv}개 → ${6 + lv}개`, max: 3, cost: lv => 80 * (lv + 1) },
-  { id: 'thinner', icon: '🧴', name: '시작 신너 +3', desc: lv => `스테이지 시작 신너 ${6 + lv * 3}개 → ${9 + lv * 3}개`, max: 3, cost: lv => 40 * (lv + 1) },
-  { id: 'ammo', icon: '🔫', name: '시작 탄 +1줄', desc: lv => `스테이지를 ${1 + lv}줄 → ${2 + lv}줄로 시작`, max: 2, cost: lv => 150 * (lv + 1) },
+  { id: 'hp', icon: '❤️', name: '최대 체력 +1', desc: lv => `하트 ${5 + lv}개 → ${6 + lv}개`, max: 5, cost: lv => 80 * (lv + 1) },
+  { id: 'thinner', icon: '🧴', name: '시작 신너 +3', desc: lv => `스테이지 시작 신너 ${6 + lv * 3}개 → ${9 + lv * 3}개`, max: 5, cost: lv => 40 * (lv + 1) },
+  { id: 'ammo', icon: '🔫', name: '시작 탄 +1줄', desc: lv => `스테이지를 ${1 + lv}줄 → ${2 + lv}줄로 시작`, max: 3, cost: lv => 150 * (lv + 1) },
+  { id: 'coin', icon: '🪙', name: '코인 보너스 +15%', desc: lv => `코인 획득 +${lv * 15}% → +${(lv + 1) * 15}%`, max: 5, cost: lv => 120 * (lv + 1) },
   { id: 'heal', icon: '💊', name: '체력 모두 회복', desc: () => '다음 스테이지를 하트 가득 찬 상태로', max: 99, cost: () => 30, once: true },
 ];
 const shopScreen = document.getElementById('shopScreen'), shopList = document.getElementById('shopList');
-let shopTab = 'weapons', healBought = false;
-function openShop() {
+let shopTab = 'weapons', healBought = false, shopMode = 'stage';
+function openShop(mode = 'stage') {
+  shopMode = mode;
   healBought = false;
-  S.hp = Math.min(S.maxHp, S.hp + 1);   // small free heal between stages, as before
+  if (mode === 'stage') S.hp = Math.min(S.maxHp, S.hp + 1);   // small free heal between stages
+  else if (!S) newRunPreview();   // from the start screen; after a game over the finished run (already synced to META) is used
+  document.getElementById('shopNext').textContent = mode === 'stage' ? '다음 스테이지 ▶' : '게임 시작 ▶';
   renderShop();
   shopScreen.classList.remove('hidden');
 }
+function newRunPreview() {
+  // a lightweight stand-in so shop code (which reads S) works from menus
+  S = { coins: META.coins, equip: META.equip, owned: META.owned, perm: META.perm, hp: 5 + META.perm.hp, maxHp: 5 + META.perm.hp, preview: true };
+}
 function spend(cost, el) {
   if (S.coins < cost) { if (el) { el.classList.remove('shake-no'); void el.offsetWidth; el.classList.add('shake-no'); } beep(140, .12, 'sawtooth', .03); return false; }
-  S.coins -= cost; sfx('powerup', .7, () => beep(880, .18, 'triangle', .06, 400)); return true;
+  S.coins -= cost; syncMeta(); sfx('powerup', .7, () => beep(880, .18, 'triangle', .06, 400)); return true;
 }
 function lvBar(lv) { return '<div class="lv">' + Array.from({ length: MAX_LV }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('') + '</div>'; }
 function renderShop() {
@@ -1524,7 +1643,7 @@ function renderShop() {
       </div>`;
     }).join('');
   } else {
-    shopList.innerHTML = PERKS.map(p => {
+    shopList.innerHTML = PERKS.filter(p => shopMode === 'stage' || p.id !== 'heal').map(p => {
       const lv = p.id === 'heal' ? 0 : S.perm[p.id];
       const maxed = p.id === 'heal' ? (healBought || S.hp >= S.maxHp) : lv >= p.max;
       const cost = p.cost(lv);
@@ -1543,25 +1662,29 @@ shopList.addEventListener('click', e => {
   const w = b.dataset.w, act = b.dataset.act;
   if (act === 'buy' && spend(WEAPON_PRICE[w], b)) { S.owned[w] = 1; S.equip = w; }
   if (act === 'up' && spend(upCost(S.owned[w]), b)) S.owned[w]++;
-  if (act === 'eq') { S.equip = w; beep(660, .06, 'triangle', .04); }
+  if (act === 'eq') { S.equip = w; syncMeta(); beep(660, .06, 'triangle', .04); }
   if (act === 'perk') {
     const p = PERKS.find(x => x.id === b.dataset.p), lv = p.id === 'heal' ? 0 : S.perm[p.id];
     if (spend(p.cost(lv), b)) {
       if (p.id === 'heal') { healBought = true; S.hp = S.maxHp; }
-      else { S.perm[p.id]++; if (p.id === 'hp') { S.maxHp++; S.hp++; } }
+      else { S.perm[p.id] = (S.perm[p.id] || 0) + 1; if (p.id === 'hp') { S.maxHp++; S.hp++; } }
+      syncMeta();
     }
   }
+  syncMeta();
   renderShop();
 });
 document.getElementById('tabWeapons').addEventListener('click', () => { shopTab = 'weapons'; renderShop(); });
 document.getElementById('tabPerks').addEventListener('click', () => { shopTab = 'perks'; renderShop(); });
 document.getElementById('shopNext').addEventListener('click', () => {
   shopScreen.classList.add('hidden');
-  S.stage++; newStage();
+  syncMeta(); saveMeta(true);
+  if (shopMode === 'stage') { S.stage++; newStage(); }
+  else startRun();
 });
 
 // test hook
-window.__pbr = { get S() { return S; }, get G() { return G; }, makeEnemy: (...a) => makeEnemy(...a), newStage: () => newStage(), spawnBoss: () => spawnBoss(), stageClear: () => stageClear(), audio: () => ({ loaded: Object.keys(BUF), music: currentMusic, state: actx && actx.state }) };
+window.__pbr = { get S() { return S; }, get G() { return G; }, get META() { return META; }, makeEnemy: (...a) => makeEnemy(...a), newStage: () => newStage(), spawnBoss: () => spawnBoss(), stageClear: () => stageClear(), audio: () => ({ loaded: Object.keys(BUF), music: currentMusic, state: actx && actx.state }) };
 })();
 </script>
 </body>
