@@ -29,6 +29,7 @@
   .cbtn.sel { border-color: #fff; transform: translateY(-4px); box-shadow: 0 8px 0 rgba(0,0,0,.35), 0 0 0 3px rgba(255,255,255,.35); }
   .cbtn.empty { opacity: .35; }
   .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 18px; }
+  #startScreen .card, #msgScreen .card { max-height: 100%; overflow-y: auto; }
   .card { background: var(--panel); border: 1px solid rgba(255,255,255,.12); border-radius: 18px; padding: 20px 18px; width: 100%;
     max-width: 380px; text-align: center; backdrop-filter: blur(6px); }
   .card h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: -.5px; }
@@ -57,6 +58,25 @@
   .diff-pick button.sel { border-color: #ffd23f; background: rgba(255,210,63,.14); }
   .diff-pick button.sel small { color: #ffe58a; }
   .diff-pick button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .daily { margin-top: 12px; background: linear-gradient(135deg, rgba(255,90,122,.18), rgba(107,78,255,.18)); border: 1px solid rgba(255,255,255,.18); border-radius: 14px; padding: 10px 12px; text-align: left; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  .daily img { width: 48px; height: 48px; object-fit: contain; flex: none; }
+  .daily .mid { flex: 1; min-width: 0; }
+  .daily .t { font-weight: 900; font-size: 14px; color: #fff; }
+  .daily .d { font-size: 11.5px; color: #d8d2ec; line-height: 1.4; }
+  .daily .s { font-size: 11px; color: #ffe58a; margin-top: 2px; }
+  .daily .btns { display: flex; gap: 6px; flex: 1 0 100%; }
+  .daily .btns button { flex: 1; padding: 9px 10px; }
+  .daily button { border: 0; border-radius: 9px; padding: 7px 10px; font-weight: 800; font-size: 12.5px; cursor: pointer; background: #ffd23f; color: #111; }
+  .daily button.alt { background: rgba(255,255,255,.14); color: #fff; }
+  .daily button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .board { margin-top: 10px; text-align: left; }
+  .board-t { font-weight: 900; font-size: 13px; margin-bottom: 4px; color: #fff; }
+  .board-row { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 5px 8px; border-radius: 8px; color: #e6e1f5; font-variant-numeric: tabular-nums; }
+  .board-row:nth-child(odd) { background: rgba(255,255,255,.05); }
+  .board-row.me { background: rgba(255,210,63,.18); color: #fff; }
+  .board-row b { width: 26px; text-align: center; }
+  .board-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board-note { font-size: 12px !important; }
   .diff-desc { font-size: 12px; color: #cfc9dc; margin-top: 6px; min-height: 1.2em; }
   .stage-pick button:focus-visible, .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .coin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px;
@@ -133,6 +153,7 @@
           <li>도로 위 <b>게이트</b>를 골라 통과해 무기 강화</li>
         </ul>
         <div class="meta" id="metaBox"></div>
+        <div class="daily" id="dailyCard"></div>
         <div class="diff-pick" id="diffPick" role="radiogroup" aria-label="난이도"></div>
         <div class="diff-desc" id="diffDesc"></div>
         <div class="stage-pick" id="stagePick"></div>
@@ -413,11 +434,34 @@ const DIFFS = {
   hard:   { name: '어려움', icon: '🔥', speed: 1.25, spawn: 1.3,  obs: 0.75, hp: -1, boss: 1.4, coin: 1.5, desc: '빠르고 많아요 · 하트 -1 · 코인 ×1.5' },
 };
 const DIFF = () => DIFFS[(S && S.diff) || META.diff] || DIFFS.normal;
+// ---------- Daily challenge: same rules for everyone on a given date ----------
+const DAILY_MODS = {
+  speed:    { name: '번개 질주', icon: '⚡', desc: '적이 35% 빨라요 · 점수 ×1.3', score: 1.3 },
+  giant:    { name: '거인의 날', icon: '🦣', desc: '적이 크고 느리지만 두 번씩 칠해야 해요 · 점수 ×1.2', score: 1.2 },
+  gold:     { name: '황금 러시', icon: '💰', desc: '하트가 3개뿐 · 코인 ×2', score: 1 },
+  roulette: { name: '무기 룰렛', icon: '🎰', desc: '8초마다 무기가 무작위로 바뀌어요', score: 1.1 },
+  swarm:    { name: '대군 습격', icon: '🐜', desc: '적이 60% 더 몰려와요 · 점수 ×1.2', score: 1.2 },
+  bossrush: { name: '보스 러시', icon: '👑', desc: '보스가 일찍 나오고 1.5배 단단해요', score: 1.1 },
+};
+function todayKey(t = Date.now()) { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function seededRng(str) { let h = 2166136261; for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619); let x = h >>> 0 || 1; return () => ((x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296); }
+function dailyInfo(day = todayKey()) {
+  const r = seededRng('pbr-daily-' + day), mods = Object.keys(DAILY_MODS), ws = Object.keys(WEAPONS).filter(w => w !== 'pistol');
+  const targets = [R | Y, Y | B, R | B, 7], t1 = targets[Math.floor(r() * 4)];
+  let t2 = targets[Math.floor(r() * 4)]; if (t2 === t1) t2 = targets[(targets.indexOf(t1) + 1) % 4];
+  const mod = mods[Math.floor(r() * mods.length)];
+  return { day, mod, weapon: ws[Math.floor(r() * ws.length)], targets: [t1, t2], scoreMul: DAILY_MODS[mod].score };
+}
+function dailyStageCfg(d, stage) {
+  return { target: d.targets[stage] || d.targets[0], pool: [0, R, Y, B, R | Y, Y | B, R | B],
+    rate: 1.35 * (d.mod === 'swarm' ? 1.6 : 1), speed: 33 * (d.mod === 'speed' ? 1.35 : d.mod === 'giant' ? 0.8 : 1), len: d.mod === 'bossrush' ? 16 : 32 };
+}
 const META_KEY = 'pbr_meta_v1';
 function freshMeta() {
   return { v: 1, coins: 0, owned: { pistol: 1 }, perm: { hp: 0, thinner: 0, ammo: 0, coin: 0 }, equip: 'pistol',
     bestScore: 0, bestStage: 0, runs: 0, totalCoins: 0, startStage: 0, savedAt: 0,
-    diff: 'normal', bestByDiff: { easy: 0, normal: 0, hard: 0 } };
+    diff: 'normal', bestByDiff: { easy: 0, normal: 0, hard: 0 },
+    daily: { day: '', best: 0, tries: 0, streak: 0, lastDay: '', rewarded: '' } };
 }
 function loadMeta() {
   let m = null;
@@ -425,11 +469,12 @@ function loadMeta() {
   m = Object.assign(freshMeta(), m || {});
   m.perm = Object.assign(freshMeta().perm, m.perm);
   m.bestByDiff = Object.assign(freshMeta().bestByDiff, m.bestByDiff);
+  m.daily = Object.assign(freshMeta().daily, m.daily);
   try { m.bestScore = Math.max(m.bestScore, +localStorage.getItem('pbr_best') || 0); } catch (e) {}
   return m;
 }
 let META = loadMeta();
-let cloudDb = null, cloudUid = null, metaTimer = null, metaSaving = false, metaPending = false;
+let cloudUser = null, cloudDb = null, cloudUid = null, metaTimer = null, metaSaving = false, metaPending = false;
 function saveMeta(now) {
   clearTimeout(metaTimer);
   if (!now) { metaTimer = setTimeout(() => saveMeta(true), 1500); return; }
@@ -448,7 +493,7 @@ async function connectCloud() {
     const [d, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
     if (!d || !user) return;
     const id = await user.id(); if (!id) return;
-    cloudDb = d; cloudUid = id;
+    cloudDb = d; cloudUid = id; cloudUser = user;
     const snap = await d.doc('data/users/' + id + '/meta').get();
     if (snap.exists) {
       const remote = JSON.parse(snap.data().json);
@@ -463,11 +508,11 @@ async function connectCloud() {
   } catch (e) { /* stay on browser save */ }
 }
 // the run shares owned/perm objects with META, so only the scalars need copying back
-function syncMeta() { if (!S) return; META.coins = S.coins; META.equip = S.equip; saveMeta(); }
+function syncMeta() { if (!S) return; META.coins = S.coins; if (!S.daily) META.equip = S.equip; saveMeta(); }
 window.addEventListener('pagehide', () => { syncMeta(); saveMeta(true); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { syncMeta(); saveMeta(true); } });
 
-function newRun() {
+function newRun(daily) {
   S = {
     stage: 0, score: 0, hp: 5, maxHp: 5,
     weapon: 'pistol', extra: 0, rateMul: 1, splashMul: 1,
@@ -479,12 +524,20 @@ function newRun() {
   S.diff = META.diff;
   S.maxHp = Math.max(3, 5 + S.perm.hp + DIFF().hp); S.hp = S.maxHp;
   S.thinner = 8 + S.perm.thinner * 3;
+  if (daily) {
+    // fair conditions: no permanent perks, fixed weapon at Lv3, normal difficulty
+    const d = dailyInfo();
+    S.daily = d; S.diff = 'normal'; S.stage = 0;
+    S.perm = { hp: 0, thinner: 0, ammo: 0, coin: 0 };
+    S.owned = Object.fromEntries(Object.keys(WEAPONS).map(w => [w, 3]));
+    S.equip = d.weapon; S.maxHp = d.mod === 'gold' ? 3 : 5; S.hp = S.maxHp; S.thinner = 8;
+  }
 }
 let G; // per-stage
 function newStage() {
   clearSpriteCache();   // only this stage's colours get rebuilt, keeps memory low on phones
   playMusic('bgm_stage');
-  const D = DIFF(), base = stageCfg(S.stage);
+  const D = DIFF(), base = S.daily ? dailyStageCfg(S.daily, S.stage) : stageCfg(S.stage);
   const cfg = { ...base, speed: base.speed * D.speed, rate: base.rate * D.spawn };
   G = {
     cfg, t: 0, dist: 0, spawnT: 1.2, gateT: 6, fireT: 0,
@@ -496,8 +549,9 @@ function newStage() {
   // the starting paint should be useful
   const firstPrim = PRIMS.find(p => cfg.target & p);
   S.paint = firstPrim;
-  S.maxHp = Math.max(3, 5 + S.perm.hp + DIFF().hp);
+  S.maxHp = S.daily ? (S.daily.mod === 'gold' ? 3 : 5) : Math.max(3, 5 + S.perm.hp + DIFF().hp);
   S.thinner = Math.max(S.thinner, 6 + S.perm.thinner * 3);
+  G.rouT = 8;
   S.extra = Math.max(S.extra, S.perm.ammo);
   S.weapon = S.equip;
   buildControls();
@@ -589,7 +643,7 @@ const WEIGHTS = [
   { grunt: 3, runner: 1.2, bat: 1.2, knight: 1.2, splitter: 1.2, tank: 1, chameleon: 1.6, sponge: 1, ghost: 1, bomber: 1.2, washer: 1.3 },
 ];
 function rollType() {
-  const w = WEIGHTS[Math.min(S.stage, WEIGHTS.length - 1)];
+  const w = WEIGHTS[S.daily ? WEIGHTS.length - 1 : Math.min(S.stage, WEIGHTS.length - 1)];
   let t = Math.random() * Object.values(w).reduce((a, b) => a + b, 0);
   for (const k in w) { t -= w[k]; if (t <= 0) return k; }
   return 'grunt';
@@ -600,6 +654,7 @@ function makeEnemy(type, wx, y, mask) {
     wx, baseWx: wx, y, type, r: T.r, speed: G.cfg.speed * T.sp * rnd(0.9, 1.1), mask,
     flash: 0, wob: Math.random() * 6, hp: T.hp, shield: T.shield || 0, shieldHit: 0, dead: false,
     shiftT: T.shift ? rnd(2.2, 3.2) : 0, phase: Math.random() * 6,
+    ...(S.daily && S.daily.mod === 'giant' && type !== 'mini' ? { r: T.r * 1.35, hp: T.hp + 1 } : {}),
     soak: {}, ghostT: rnd(1, 2.2), faded: false, washT: rnd(2.5, 3.5),
   };
   if (!S.seen[type] && T.tip) { S.seen[type] = true; G.newType = { type, t: 3.2 }; }
@@ -757,13 +812,14 @@ const BOSSES = {
   dragon: { name: '무지개 드래곤', tip: '좌우로 날아다니고 색이 계속 바뀌어요',          size: 1.1,  minions: 0.35 },
 };
 const BOSS_ORDER = ['boss', 'octo', 'mirror', 'dragon'];
+function bossHpFor() { return Math.max(3, Math.round((5 + S.stage) * DIFF().boss * (S.daily && S.daily.mod === 'bossrush' ? 1.5 : 1))); }
 function spawnBoss() {
   G.bossSpawned = true;
   const kind = BOSS_ORDER[S.stage % BOSS_ORDER.length], B = BOSSES[kind];
   const startMasks = PRIMS.filter(p => p !== G.cfg.target);
   G.boss = {
     kind, wx: 0, y: HORIZON + 100, r: 62 * B.size, speed: (11 + S.stage * 1.5) * DIFF().speed,
-    mask: pick([0, ...startMasks]), hp: Math.max(3, Math.round((5 + S.stage) * DIFF().boss)), maxHp: Math.max(3, Math.round((5 + S.stage) * DIFF().boss)), flash: 0, wob: 0, hitCd: 0,
+    mask: pick([0, ...startMasks]), hp: bossHpFor(), maxHp: bossHpFor(), flash: 0, wob: 0, hitCd: 0,
     actT: 2.5, mirrorUp: false, mirrorT: 3, shiftT: 2.5,
   };
   G.bossBanner = 3.2;
@@ -778,7 +834,7 @@ function bossMasks() {
 
 // ---------- Effects ----------
 function gainCoins(n, x, y) {
-  n = Math.max(1, Math.round(n * (1 + 0.15 * (S.perm.coin || 0)) * DIFF().coin));
+  n = Math.max(1, Math.round(n * (1 + 0.15 * (S.perm.coin || 0)) * DIFF().coin * (S.daily && S.daily.mod === 'gold' ? 2 : 1)));
   S.coins += n; S.runCoins = (S.runCoins || 0) + n; META.totalCoins += n;
   syncMeta();
   if (x !== undefined) G.coinFx.push({ x, y, n, t: 0 });
@@ -1001,6 +1057,13 @@ function update(dt) {
   G.roadOff = (G.roadOff + dt * 120) % 60;
 
   if (G.intro > 0) return;
+  if (S.daily && S.daily.mod === 'roulette') {
+    G.rouT -= dt;
+    if (G.rouT <= 0) {
+      G.rouT = 8; S.weapon = pick(Object.keys(WEAPONS).filter(w => w !== S.weapon));
+      addText(W / 2, H * .42, `🎰 ${WEAPONS[S.weapon].name}!`, '#ffd23f', 24, 1.2, true); sfx('powerup', .6);
+    }
+  }
 
   // progress + spawning
   if (!G.bossSpawned) {
@@ -1705,7 +1768,7 @@ function drawHUD() {
   ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(tx, ty, 24, 0, 7); ctx.fill();
   ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
   ctx.textAlign = 'left'; ctx.fillStyle = '#b8b0d6'; ctx.font = '800 11px system-ui, sans-serif';
-  ctx.fillText(`STAGE ${S.stage + 1}  ·  ${DIFF().icon} ${DIFF().name}  ·  목표 색`, 74, 28);
+  ctx.fillText(S.daily ? `📅 일일 도전 ${S.stage + 1}/2  ·  ${DAILY_MODS[S.daily.mod].icon} ${DAILY_MODS[S.daily.mod].name}` : `STAGE ${S.stage + 1}  ·  ${DIFF().icon} ${DIFF().name}  ·  목표 색`, 74, 28);
   ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui, sans-serif';
   ctx.fillText(COLOR[target].name, 74, 54);
   const nameW = ctx.measureText(COLOR[target].name).width;
@@ -1805,6 +1868,75 @@ const dot = m => `<span class="dot" style="background:${COLOR[m].hex}"></span>`;
 document.getElementById('mixChart').innerHTML = [[R, Y], [Y, B], [R, B]].map(([a, b]) =>
   `<div>${dot(a)}+${dot(b)} = ${dot(a | b)} ${COLOR[a | b].name}</div>`).join('');
 
+async function startDaily() {
+  initAudio();
+  startScreen.classList.add('hidden'); shopScreen.classList.add('hidden'); msgScreen.classList.add('hidden');
+  await assetsReady;
+  newRun(true); newStage();
+  controls.classList.remove('hidden');
+  document.getElementById('muteBtn').classList.remove('hidden');
+}
+function toTitle() {
+  S = null; G = null;
+  controls.classList.add('hidden'); document.getElementById('muteBtn').classList.add('hidden');
+  msgScreen.classList.add('hidden'); shopScreen.classList.add('hidden');
+  stopMusic(0.3); renderStartMeta(); startScreen.classList.remove('hidden');
+}
+function dailyFinish(won) {
+  const d = S.daily, final = Math.round(S.score * d.scoreMul), D = META.daily;
+  if (D.day !== d.day) {
+    const y = todayKey(Date.now() - 86400e3);
+    D.streak = D.lastDay === y ? D.streak + 1 : (D.lastDay === d.day ? D.streak : 1);
+    D.day = d.day; D.best = 0; D.tries = 0; D.lastDay = d.day;
+  }
+  D.tries++;
+  const newBest = final > D.best; D.best = Math.max(D.best, final);
+  let reward = 0;
+  if (D.rewarded !== d.day) {
+    reward = 40 + 10 * Math.min(7, D.streak) + (won ? 30 : 0);
+    D.rewarded = d.day; S.coins += reward; META.totalCoins += reward;
+  }
+  syncMeta(); saveMeta(true);
+  if (newBest) submitDaily(d.day, final, won);
+  const M = DAILY_MODS[d.mod];
+  msgTitle.textContent = won ? '🏆 일일 도전 완료!' : '일일 도전 종료';
+  msgBody.innerHTML = `<p>${M.icon} ${M.name} · ${WEAPONS[d.weapon].name}</p>
+    <div class="big">${final.toLocaleString()}</div>
+    ${d.scoreMul !== 1 ? `<p style="font-size:12px">점수 ${S.score.toLocaleString()} × ${d.scoreMul}</p>` : ''}
+    <p>${newBest ? '🏆 <b style="color:#ffd23f">오늘 최고 기록!</b>' : '오늘 최고 ' + D.best.toLocaleString()} · 시도 ${D.tries}번 · 🔥 ${D.streak}일 연속</p>
+    ${reward ? `<p class="coinline"><span class="coin"></span> 오늘의 보상 <b>+${reward}</b>${won ? ' (완주 보너스 포함)' : ''}</p>` : '<p style="font-size:12px">오늘 보상은 이미 받았어요. 기록 갱신에 도전!</p>'}
+    <div class="board" id="dailyBoard"></div>`;
+  loadBoard(document.getElementById('dailyBoard'), d.day);
+  msgBtn.textContent = '다시 도전'; msgAction = startDaily;
+  msgBtn2.textContent = '처음 화면'; msgBtn2.classList.remove('hidden'); msgAction2 = toTitle;
+  msgScreen.classList.remove('hidden');
+}
+async function submitDaily(day, score, won) {
+  if (!cloudDb || !cloudUid) return;
+  try {
+    const ref = cloudDb.doc('dailyscores/' + cloudUid), cur = await ref.get();
+    if (cur.exists && cur.data().day === day && cur.data().score >= score) return;
+    await ref.set({ day, score, won: !!won, at: Date.now() });
+    const el = document.getElementById('dailyBoard'); if (el) loadBoard(el, day);
+  } catch (e) { /* ranking is optional */ }
+}
+async function loadBoard(el, day) {
+  if (!el) return;
+  if (!cloudDb) { el.innerHTML = '<p class="board-note">순위표는 공유받은 사람들끼리 보여요 (로그인 필요)</p>'; return; }
+  el.innerHTML = '<p class="board-note">순위 불러오는 중…</p>';
+  try {
+    const snap = await cloudDb.collection('dailyscores').where('day', '==', day).orderBy('score', 'desc').limit(10).get();
+    if (snap.empty) { el.innerHTML = '<p class="board-note">아직 오늘 기록이 없어요. 첫 기록의 주인공이 되어보세요!</p>'; return; }
+    const ids = snap.docs.map(x => x.id);
+    let names = {};
+    try { if (cloudUser && cloudUser.profiles) names = await cloudUser.profiles(ids); } catch (e) {}
+    el.innerHTML = '<div class="board-t">🏆 오늘의 순위</div>' + snap.docs.map((x, i) => {
+      const me = x.id === cloudUid, nm = (names[x.id] && names[x.id].name) || (me ? '나' : '플레이어');
+      return `<div class="board-row ${me ? 'me' : ''}"><b>${['🥇', '🥈', '🥉'][i] || i + 1}</b><span class="nm"></span><span>${x.data().won ? '✅' : ''} ${x.data().score.toLocaleString()}</span></div>`;
+    }).join('');
+    [...el.querySelectorAll('.board-row .nm')].forEach((n, i) => { const x = snap.docs[i]; n.textContent = (names[x.id] && names[x.id].name) || (x.id === cloudUid ? '나' : '플레이어'); });
+  } catch (e) { el.innerHTML = '<p class="board-note">순위를 불러오지 못했어요</p>'; }
+}
 async function startRun() {
   initAudio();
   startScreen.classList.add('hidden'); shopScreen.classList.add('hidden'); msgScreen.classList.add('hidden');
@@ -1825,12 +1957,28 @@ function renderStartMeta() {
   document.getElementById('diffPick').innerHTML = Object.entries(DIFFS).map(([k, d]) =>
     `<button data-df="${k}" role="radio" aria-checked="${META.diff === k}" class="${META.diff === k ? 'sel' : ''}">${d.icon} ${d.name}<small>코인 ×${d.coin}</small></button>`).join('');
   document.getElementById('diffDesc').textContent = D.desc;
+  document.querySelector('#startScreen .rules').classList.toggle('hidden', META.runs > 0 || META.daily.tries > 0);   // returning players know the rules
+  const di = dailyInfo(), M = DAILY_MODS[di.mod], dd = META.daily, today = dd.day === di.day;
+  document.getElementById('dailyCard').innerHTML = `<img src="assets/w_${di.weapon}.webp" alt="">
+    <div class="mid"><div class="t">📅 오늘의 도전 · ${M.icon} ${M.name}</div><div class="d">${M.desc}<br>무기: ${WEAPONS[di.weapon].name} · 목표 ${COLOR[di.targets[0]].name} → ${COLOR[di.targets[1]].name}</div>
+    <div class="s">${today ? `오늘 최고 ${dd.best.toLocaleString()} · ` : ''}${dd.streak ? `🔥 ${dd.streak}일 연속` : '매일 보상 코인!'}${dd.rewarded === di.day ? ' · 보상 받음' : ''}</div></div>
+    <div class="btns"><button id="dailyGo">도전하기</button><button class="alt" id="dailyRank">🏆 순위</button></div>`;
   const max = Math.min(META.bestStage, 11);
   if (max < 1) { pick.innerHTML = ''; return; }
   META.startStage = Math.min(META.startStage, max);
   pick.innerHTML = '시작 스테이지' + Array.from({ length: max + 1 }, (_, i) =>
     `<button data-st="${i}" class="${META.startStage === i ? 'sel' : ''}" aria-label="스테이지 ${i + 1}부터 시작">${i + 1}</button>`).join('');
 }
+document.getElementById('dailyCard').addEventListener('click', e => {
+  if (e.target.closest('#dailyGo')) startDaily();
+  else if (e.target.closest('#dailyRank')) {
+    msgTitle.textContent = '🏆 오늘의 순위';
+    msgBody.innerHTML = '<div class="board" id="dailyBoard"></div>';
+    loadBoard(document.getElementById('dailyBoard'), todayKey());
+    msgBtn.textContent = '닫기'; msgAction = () => {};
+    msgBtn2.classList.add('hidden'); msgScreen.classList.remove('hidden');
+  }
+});
 document.getElementById('diffPick').addEventListener('click', e => {
   const b = e.target.closest('[data-df]'); if (!b) return;
   META.diff = b.dataset.df; saveMeta(); renderStartMeta();
@@ -1844,6 +1992,19 @@ connectCloud();
 
 function stageClear() {
   G.cleared = true;
+  if (S.daily) {
+    S.score += S.hp * 50;
+    stopMusic(0.3);
+    if (S.stage >= 1) { dailyFinish(true); return; }
+    const nt = S.daily.targets[1];
+    msgTitle.textContent = '1단계 클리어! 🎉';
+    msgBody.innerHTML = `<div class="big">${S.score.toLocaleString()}</div><p>다음 목표: ${dot(nt)} <b style="color:#fff">${COLOR[nt].name}</b> (${mixName(nt)})</p>`;
+    msgBtn.textContent = '2단계 ▶'; msgAction = () => { S.stage++; newStage(); };
+    msgBtn2.classList.add('hidden');
+    msgScreen.classList.remove('hidden');
+    sfx('clear', .9);
+    return;
+  }
   const bonus = S.hp * 50;
   S.score += bonus;
   const coinBonus = 30 + S.stage * 10 + S.hp * 5;
@@ -1866,6 +2027,7 @@ function stageClear() {
 }
 function gameOver() {
   G.over = true;
+  if (S.daily) { stopMusic(0.3); sfx('over', .9); dailyFinish(false); return; }
   stopMusic(0.3); sfx('over', .9);
   const newBest = S.score > (META.bestByDiff[S.diff] || 0);
   META.bestByDiff[S.diff] = Math.max(META.bestByDiff[S.diff] || 0, S.score);
