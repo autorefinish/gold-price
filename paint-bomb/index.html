@@ -220,7 +220,7 @@ const sx = (wx, y) => W / 2 + wx * halfRoad(y);
 
 // ---------- Art assets (generated with Higgsfield) ----------
 const IMG = {};
-const ASSETS = ['bg', 'player', 'shield', ...['pistol', 'shotgun', 'gatling', 'bazooka', 'laser', 'homing', 'bounce', 'roller'].map(w => 'w_' + w), ...['grunt', 'runner', 'tank', 'boss', 'knight', 'bat', 'splitter', 'chameleon', 'octo', 'mirror', 'dragon'].flatMap(k => [k + '_goo', k + '_rest'])];
+const ASSETS = ['bg', 'bg2', 'bg3', 'bg4', 'player', 'shield', 'ob_barricade', 'ob_barrel', 'ob_puddle', ...['pistol', 'shotgun', 'gatling', 'bazooka', 'laser', 'homing', 'bounce', 'roller', 'spray', 'chain', 'mortar', 'boomerang'].map(w => 'w_' + w), ...['grunt', 'runner', 'tank', 'boss', 'knight', 'bat', 'splitter', 'chameleon', 'octo', 'mirror', 'dragon', 'sponge', 'ghost', 'bomber', 'washer'].flatMap(k => [k + '_goo', k + '_rest'])];
 let assetsLeft = ASSETS.length;
 const assetsReady = new Promise(res => {
   ASSETS.forEach(n => {
@@ -374,8 +374,12 @@ const WEAPONS = {
   homing:  { name: '유도 미사일', rate: 1.5, shots: 2, spread: 0.9, speed: 400, r: 8,  splash: 30, kind: 'homing' },
   bounce:  { name: '바운스 볼',  rate: 2.0, shots: 1, spread: 0.0,  speed: 560, r: 9,  splash: 14, kind: 'bounce', bounces: 3 },
   roller:  { name: '페인트 롤러', rate: 0.75, shots: 1, spread: 0.0, speed: 300, r: 10, splash: 0,  kind: 'wave' },
+  spray:   { name: '스프레이',    rate: 7.0, shots: 3, spread: 0.32, speed: 430, r: 6,  splash: 12, kind: 'mist', life: 0.45 },
+  chain:   { name: '번개 붓',     rate: 1.6, shots: 1, spread: 0.0, speed: 0,   r: 0,  splash: 0,  kind: 'chain', chains: 4 },
+  mortar:  { name: '박격포',      rate: 0.8, shots: 1, spread: 0.0, speed: 0,   r: 12, splash: 95, kind: 'arc' },
+  boomerang: { name: '부메랑',    rate: 1.3, shots: 1, spread: 0.0, speed: 560, r: 11, splash: 0,  kind: 'boom' },
 };
-const WEAPON_SFX = { pistol: 900, shotgun: 500, gatling: 1200, bazooka: 160, laser: 1800, homing: 420, bounce: 700, roller: 120 };
+const WEAPON_SFX = { pistol: 900, shotgun: 500, gatling: 1200, bazooka: 160, laser: 1800, homing: 420, bounce: 700, roller: 120, spray: 1500, chain: 2000, mortar: 110, boomerang: 600 };
 
 // ---------- Stages ----------
 const STAGES = [
@@ -466,7 +470,7 @@ function newStage() {
   G = {
     cfg, t: 0, dist: 0, spawnT: 1.2, gateT: 6, fireT: 0,
     px: 0, tx: 0, py: H - 150,
-    bullets: [], enemies: [], gates: [], parts: [], splats: [], texts: [], rings: [], corpses: [], coinFx: [], inks: [], inkT: 0, inkBlobs: [], bossBanner: 0, hitstop: 0, flashT: 0,
+    bullets: [], enemies: [], gates: [], parts: [], splats: [], texts: [], rings: [], corpses: [], bombs: [], bolts: [], obs: [], obsT: 9, slowT: 0, obsSeen: {}, coinFx: [], inks: [], inkT: 0, inkBlobs: [], bossBanner: 0, hitstop: 0, flashT: 0,
     boss: null, bossSpawned: false, intro: 2.4, combo: 0, comboT: 0, shake: 0, over: false, cleared: false,
     roadOff: 0,
   };
@@ -553,13 +557,17 @@ const TYPES = {
   splitter:  { name: '분열체',   r: 26, sp: 0.8,  hp: 1, pts: 20, dmg: 1, split: true, tip: '쓰러지면 흰색 2마리로 갈라져요' },
   mini:      { name: '꼬마',     r: 13, sp: 1.2,  hp: 1, pts: 5,  dmg: 1, sprite: 'grunt' },
   chameleon: { name: '카멜레온', r: 21, sp: 0.9,  hp: 1, pts: 30, dmg: 1, shift: true, tip: '몇 초마다 색이 바뀌어요. 바뀌기 전에!' },
+  sponge:    { name: '스펀지',   r: 24, sp: 0.8,  hp: 1, pts: 25, dmg: 1, soak: true, tip: '같은 색을 두 번 맞혀야 스며들어요' },
+  ghost:     { name: '유령',     r: 21, sp: 0.95, hp: 1, pts: 25, dmg: 1, ghost: true, tip: '투명해지면 페인트가 통과해요. 보일 때 쏘세요' },
+  bomber:    { name: '폭탄 슬라임', r: 22, sp: 1.05, hp: 1, pts: 20, dmg: 1, bomb: true, tip: '쓰러지면 주변 적에게 목표 색을 튀겨요 (연쇄!)' },
+  washer:    { name: '세탁 슬라임', r: 23, sp: 0.75, hp: 1, pts: 35, dmg: 1, wash: true, tip: '주변 적을 흰색으로 씻어내요. 먼저 처치!' },
 };
 const kindOf = t => TYPES[t].sprite || t;
 const WEIGHTS = [
   { grunt: 8, bat: 2 },
-  { grunt: 5, runner: 1.5, bat: 1.5, knight: 1.5 },
-  { grunt: 4, runner: 1.5, bat: 1, knight: 1, splitter: 1.5, tank: 1 },
-  { grunt: 3, runner: 1.2, bat: 1.2, knight: 1.2, splitter: 1.2, tank: 1, chameleon: 1.6 },
+  { grunt: 5, runner: 1.5, bat: 1.5, knight: 1.5, bomber: 1.2 },
+  { grunt: 4, runner: 1.5, bat: 1, knight: 1, splitter: 1.5, tank: 1, sponge: 1.2, ghost: 1.2 },
+  { grunt: 3, runner: 1.2, bat: 1.2, knight: 1.2, splitter: 1.2, tank: 1, chameleon: 1.6, sponge: 1, ghost: 1, bomber: 1.2, washer: 1.3 },
 ];
 function rollType() {
   const w = WEIGHTS[Math.min(S.stage, WEIGHTS.length - 1)];
@@ -573,6 +581,7 @@ function makeEnemy(type, wx, y, mask) {
     wx, baseWx: wx, y, type, r: T.r, speed: G.cfg.speed * T.sp * rnd(0.9, 1.1), mask,
     flash: 0, wob: Math.random() * 6, hp: T.hp, shield: T.shield || 0, shieldHit: 0, dead: false,
     shiftT: T.shift ? rnd(2.2, 3.2) : 0, phase: Math.random() * 6,
+    soak: {}, ghostT: rnd(1, 2.2), faded: false, washT: rnd(2.5, 3.5),
   };
   if (!S.seen[type] && T.tip) { S.seen[type] = true; G.newType = { type, t: 3.2 }; }
   S.seen[type] = true;
@@ -586,6 +595,106 @@ function spawnEnemy() {
   for (let i = 0; i < count; i++) {
     const wx = Math.max(-0.9, Math.min(0.9, cx + (i - (count - 1) / 2) * 0.17));
     G.enemies.push(makeEnemy(type, wx, HORIZON + 4 - i * 6 - Math.random() * 6, count > 1 && Math.random() < 0.4 ? pick(cfg.pool) : mask));
+  }
+}
+
+// ---------- Obstacles ----------
+const OBSTACLES = {
+  barricade: { name: '바리케이드', img: 'ob_barricade', tip: '페인트를 막아요. 쏴서 부수거나 피하세요!' },
+  barrel:    { name: '페인트통', img: 'ob_barrel', tip: '굴러와요! 3번 맞혀 부수거나 피하세요' },
+  puddle:    { name: '끈적이 웅덩이', img: 'ob_puddle', tip: '밟으면 움직임이 느려져요' },
+};
+function spawnObstacle() {
+  const r = Math.random();
+  const kind = S.stage === 0 ? (r < .6 ? 'barricade' : 'puddle') : r < .4 ? 'barricade' : r < .7 ? 'barrel' : 'puddle';
+  const lane = pick([-0.55, 0, 0.55]);
+  const o = { kind, wx: lane, y: HORIZON + 6, dead: false, flash: 0, hitP: false };
+  if (kind === 'barricade') { o.hw = 0.3; o.hp = o.maxHp = 6 + S.stage * 2; }
+  if (kind === 'barrel') { o.hw = 0.13; o.hp = o.maxHp = 3; o.vx = pick([-1, 1]) * rnd(.25, .4); o.spin = 0; }
+  if (kind === 'puddle') { o.hw = 0.34; }
+  G.obs.push(o);
+  if (!G.obsSeen[kind]) {
+    G.obsSeen[kind] = true;
+    const stacked = G.texts.filter(t => t.warn && t.life > 0).length;   // keep simultaneous warnings from overlapping
+    addText(W / 2, H * .36 + stacked * 26, `⚠ ${OBSTACLES[kind].name}: ${OBSTACLES[kind].tip}`, '#ffd23f', 14, 2.2, true);
+    G.texts[G.texts.length - 1].warn = true;
+  }
+}
+function obsBox(o) {
+  const hr = halfRoad(o.y), x0 = sx(o.wx - o.hw, o.y), x1 = sx(o.wx + o.hw, o.y);
+  const h = o.kind === 'barricade' ? (x1 - x0) * 0.5 : o.kind === 'barrel' ? (x1 - x0) : (x1 - x0) * 0.32;
+  return { x0, x1, y0: o.y - h, y1: o.y, hr };
+}
+function obsHit(o, x, y, r = 0) { const b = obsBox(o); return x > b.x0 - r && x < b.x1 + r && y > b.y0 - r && y < b.y1 + r; }
+function damageObs(o, bl) {
+  o.hp--; o.flash = .1;
+  const hex = bl.c === THINNER ? '#cfe8f5' : COLOR[bl.c].hex;
+  burst(bl.x, bl.y, hex, 6, 120); sfx('clang', .3, () => beep(500, .04, 'square', .02));
+  if (o.hp <= 0) {
+    o.dead = true;
+    const b = obsBox(o), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+    burst(cx, cy, '#c98a4b', 22, 300); burst(cx, cy, hex, 14, 260); ring(cx, cy, '#fff', (b.x1 - b.x0) * .8, .3, 6);
+    G.shake = Math.max(G.shake, .15);
+    const coins = o.kind === 'barricade' ? 4 : 3;
+    S.score += 20; gainCoins(coins, cx, cy - 20);
+    addText(cx, cy - 30, o.kind === 'barricade' ? '부쉈다!' : '펑!', '#fff', 18, .8, true);
+    sfx('boom', .5, () => beep(120, .2, 'sawtooth', .05, -60));
+  }
+}
+function updateObstacles(dt) {
+  const px = sx(G.px, G.py);
+  for (const o of G.obs) {
+    if (o.dead) continue;
+    const spd = o.kind === 'barrel' ? 115 : 75;
+    o.y += spd * dt * (0.6 + persp(o.y) * 0.9);
+    if (o.flash > 0) o.flash -= dt;
+    if (o.kind === 'barrel') {
+      o.wx += o.vx * dt; o.spin += dt * 6;
+      if (o.wx > 0.85 || o.wx < -0.85) { o.vx *= -1; o.wx = clampN(o.wx, -0.85, 0.85); }
+    }
+    // reaching the player
+    if (o.y > G.py - 18 && o.y < G.py + 30) {
+      const b = obsBox(o), inside = px > b.x0 + 4 && px < b.x1 - 4;
+      if (inside && o.kind === 'puddle') {
+        if (G.slowT <= 0) addText(px, G.py - 120, '끈적!', '#c48bff', 18, .7, true);
+        G.slowT = .35;
+      } else if (inside && !o.hitP) {
+        o.hitP = true; hurt(1); burst(px, G.py - 30, '#ff4040', 14, 200);
+        if (o.kind === 'barrel') { o.dead = true; burst(px, G.py - 30, '#c98a4b', 18, 260); }
+      }
+    }
+    if (o.y > H + 60) o.dead = true;
+  }
+  G.obs = G.obs.filter(o => !o.dead);
+  for (const b of G.bolts) b.life -= dt;
+  G.bolts = G.bolts.filter(b => b.life > 0);
+}
+function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function drawObstacles(pass) {
+  for (const o of G.obs) {
+    if ((o.kind === 'puddle') !== (pass === 'ground')) continue;
+    const im = IMG[OBSTACLES[o.kind].img]; if (!im || !im.naturalWidth) continue;
+    const b = obsBox(o), w = b.x1 - b.x0;
+    ctx.save();
+    if (o.kind === 'puddle') {
+      ctx.globalAlpha = .95; ctx.drawImage(im, b.x0 - w * .05, b.y0 - w * .05, w * 1.1, w * .42);
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse((b.x0 + b.x1) / 2, b.y1, w * .55, w * .12, 0, 0, 7); ctx.fill();
+      if (o.kind === 'barrel') {
+        ctx.translate((b.x0 + b.x1) / 2, b.y1 - w / 2); ctx.rotate(Math.sin(o.spin) * .25);
+        ctx.drawImage(im, -w / 2, -w / 2, w, w);
+      } else {
+        const h = w * im.naturalHeight / im.naturalWidth;
+        ctx.drawImage(im, b.x0, b.y1 - h, w, h);
+      }
+      if (o.flash > 0) { ctx.globalCompositeOperation = 'source-atop'; }
+    }
+    ctx.restore();
+    if (o.kind !== 'puddle' && o.hp < o.maxHp) {
+      const bw = Math.max(30, w * .7), cx = (b.x0 + b.x1) / 2, ty = b.y0 - 10;
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(cx - bw / 2, ty, bw, 5);
+      ctx.fillStyle = '#ffd23f'; ctx.fillRect(cx - bw / 2, ty, bw * o.hp / o.maxHp, 5);
+    }
   }
 }
 
@@ -603,6 +712,10 @@ const GOOD_GATES = [
   { label: '유도 미사일', icon: '🎯', weapon: 'homing', apply: () => { S.weapon = 'homing'; } },
   { label: '바운스 볼', icon: '🏀', weapon: 'bounce', apply: () => { S.weapon = 'bounce'; } },
   { label: '페인트 롤러', icon: '🧻', weapon: 'roller', apply: () => { S.weapon = 'roller'; } },
+  { label: '스프레이', icon: '💨', weapon: 'spray', apply: () => { S.weapon = 'spray'; } },
+  { label: '번개 붓', icon: '⚡', weapon: 'chain', apply: () => { S.weapon = 'chain'; } },
+  { label: '박격포', icon: '💣', weapon: 'mortar', apply: () => { S.weapon = 'mortar'; } },
+  { label: '부메랑', icon: '🪃', weapon: 'boomerang', apply: () => { S.weapon = 'boomerang'; } },
 ];
 const BAD_GATES = [
   { label: '-1 탄', icon: '🔻', bad: true, apply: () => { S.extra = Math.max(0, S.extra - 1); } },
@@ -679,8 +792,19 @@ function paintEnemy(e, c, isBoss) {
     if (e.shield === 0) { addText(x, e.y - e.r * p * 2.6, '방패 파괴!', '#d9dde6', 18, .9, true); burst(x, e.y - e.r * p * 0.5, '#8a909c', 16, 260); beep(300, .2, 'sawtooth', .06, -200); G.shake = Math.max(G.shake, .12); }
     return;
   }
+  if (!isBoss && TYPES[e.type] && TYPES[e.type].soak && c !== THINNER && !(e.mask & c)) {
+    e.soak[c] = (e.soak[c] || 0) + 1;
+    if (e.soak[c] < 2) {
+      e.flash = 0.06; e.hitT = 0.12;
+      const p = persp(e.y);
+      addText(sx(e.wx, e.y), e.y - e.r * p * 2.6, '스며드는 중…', COLOR[c].hex, 13, .5);
+      sfx('splat', .35);
+      return;
+    }
+  }
   const before = e.mask;
   e.mask = c === THINNER ? 0 : (e.mask | c);
+  if (c === THINNER) e.soak = {};
   e.flash = 0.09; e.hitT = 0.18;
   const hx = sx(e.wx, e.y), hp = persp(e.y);
   ring(hx, e.y - e.r * hp, c === THINNER ? '#cfe8f5' : COLOR[c].hex, e.r * hp * 1.6, 0.22, 4);
@@ -700,6 +824,10 @@ function killEnemy(e) {
   const x = sx(e.wx, e.y), p = persp(e.y);
   // pop animation then burst
   G.corpses.push({ type: kindOf(e.type), mask: e.mask, x, y: e.y, r: e.r * p, t: 0 });
+  if (TYPES[e.type].bomb) {
+    G.bombs.push({ x, y: e.y, r: 95 * p + 30, t: 0.12 });
+    addText(x, e.y - e.r * p * 3.2, '펑!', '#ffd23f', 22, .7, true);
+  }
   if (TYPES[e.type].split) {
     for (const d of [-1, 1]) {
       const m = makeEnemy('mini', Math.max(-0.9, Math.min(0.9, e.wx + d * 0.13)), e.y - 4, 0);
@@ -750,7 +878,12 @@ function fire() {
   const x0 = sx(G.px, G.py), y0 = G.py - 100;   // straight up from the character's centre
   const lvB = 1 + 0.12 * (wLevel() - 1);
   const base = { c: S.paint, r: w.r, splash: w.splash * S.splashMul * lvB, kind: w.kind || 'ball', hits: new Set(), bounces: w.bounces || 0, age: 0 };
-  if (w.kind === 'wave') {
+  if (w.kind === 'chain') { fireChain(w.chains + S.extra, base.c); }
+  else if (w.kind === 'arc') {
+    const tg = mortarTargets(1 + Math.min(2, S.extra));
+    for (const t of tg) G.bullets.push({ ...base, hits: new Set(), x: x0, y: y0, sx0: x0, sy0: y0, tx: t.x, ty: t.y, t: 0, dur: 0.75, vx: 0, vy: -1 });
+  }
+  else if (w.kind === 'wave') {
     // one wide roller wave; extra ammo makes it wider instead of adding waves
     G.bullets.push({ ...base, x: x0, y: y0 + 10, vx: 0, vy: -w.speed, half: 62 * (1 + S.extra * 0.22), hits: new Set() });
   } else {
@@ -768,9 +901,44 @@ function fire() {
   if (S.weapon === 'laser') sfx('laser', .3, fb);
   else sfx('shoot', S.weapon === 'gatling' ? .22 : S.weapon === 'bazooka' || S.weapon === 'roller' ? .6 : .35, fb);
 }
+// --- special weapon helpers ---
+function aliveTargets() { return targets().filter(e => !e.dead && !e.faded && e.y < G.py - 20); }
+function fireChain(n, c) {
+  const pts = [{ x: sx(G.px, G.py), y: G.py - 100 }];
+  const hit = new Set();
+  let from = pts[0];
+  for (let i = 0; i < n; i++) {
+    let best = null, bd = i === 0 ? 520 : 170;
+    for (const e of aliveTargets()) {
+      if (hit.has(e)) continue;
+      const ex = sx(e.wx, e.y), d = Math.hypot(ex - from.x, (e.y - from.y) * (i === 0 ? 0.6 : 1));
+      if (d < bd) { bd = d; best = e; }
+    }
+    if (!best) break;
+    hit.add(best);
+    const p = { x: sx(best.wx, best.y), y: best.y - best.r * (best === G.boss ? bossP(best.y) : persp(best.y)) };
+    pts.push(p); from = p;
+  }
+  if (pts.length < 2) return;
+  G.bolts.push({ pts, c, life: 0.18 });
+  for (const e of hit) { paintEnemy(e, c, e === G.boss); burst(sx(e.wx, e.y), e.y - 10, '#fff6a8', 6, 140); }
+}
+function mortarTargets(n) {
+  // aim at the biggest cluster ahead; fall back to the road ahead
+  const list = aliveTargets();
+  const scored = list.map(e => {
+    const ex = sx(e.wx, e.y);
+    let k = 0; for (const o of list) if (Math.hypot(sx(o.wx, o.y) - ex, o.y - e.y) < 90) k++;
+    return { x: ex, y: e.y, k: k + (e === G.boss ? 3 : 0) };
+  }).sort((a, b) => b.k - a.k);
+  const out = [];
+  for (const sc of scored) { if (out.every(o => Math.hypot(o.x - sc.x, o.y - sc.y) > 120)) out.push(sc); if (out.length >= n) break; }
+  while (out.length < n) out.push({ x: sx(G.px + rnd(-0.3, 0.3), G.py - 300), y: G.py - 300 - out.length * 60 });
+  return out;
+}
 function targets() { return G.boss ? [...G.enemies, G.boss] : G.enemies; }
 function touching(bl, e, extra = 0) {
-  if (e.dead) return false;
+  if (e.dead || e.faded) return false;
   const ex = sx(e.wx, e.y), er = e.r * (e === G.boss ? bossP(e.y) : persp(e.y));
   return Math.hypot(ex - bl.x, e.y - bl.y) < er + bl.r + extra;
 }
@@ -783,7 +951,7 @@ function explode(bl, hitEnemy) {
   if (hitEnemy) touched.add(hitEnemy);
   if (bl.splash > 0) {
     for (const e of G.enemies) {
-      if (e.dead || touched.has(e)) continue;
+      if (e.dead || e.faded || touched.has(e)) continue;
       const ex = sx(e.wx, e.y), er = e.r * persp(e.y);
       if (Math.hypot(ex - bl.x, e.y - bl.y) < bl.splash + er) touched.add(e);
     }
@@ -808,7 +976,8 @@ function update(dt) {
   // movement
   if (keys['ArrowLeft'] || keys['a'] || keys['A']) G.tx = Math.max(-0.92, G.tx - 2.2 * dt);
   if (keys['ArrowRight'] || keys['d'] || keys['D']) G.tx = Math.min(0.92, G.tx + 2.2 * dt);
-  G.px += (G.tx - G.px) * Math.min(1, dt * 14);
+  if (G.slowT > 0) G.slowT -= dt;
+  G.px += (G.tx - G.px) * Math.min(1, dt * (G.slowT > 0 ? 3 : 14));
 
   G.roadOff = (G.roadOff + dt * 120) % 60;
 
@@ -820,7 +989,9 @@ function update(dt) {
     G.spawnT -= dt;
     if (G.spawnT <= 0) { spawnEnemy(); G.spawnT = rnd(0.7, 1.3) / G.cfg.rate * 1.6; }
     G.gateT -= dt;
-    if (G.gateT <= 0 && G.dist < 0.92) { spawnGate(); G.gateT = rnd(7, 10); }
+    if (G.gateT <= 0 && G.dist < 0.92) { spawnGate(); G.gateT = rnd(7, 10); G.obsT = Math.max(G.obsT, 2.5); }
+    G.obsT -= dt;
+    if (G.obsT <= 0 && G.dist < 0.9) { spawnObstacle(); G.obsT = rnd(5.5, 8.5) - Math.min(2, S.stage * .3); }
     if (G.dist >= 1) spawnBoss();
   }
 
@@ -846,13 +1017,28 @@ function update(dt) {
       }
       if (Math.random() < 0.6) G.parts.push({ x: bl.x, y: bl.y, vx: rnd(-20, 20), vy: rnd(-20, 20), life: .25, r: 2.5, col: '#ffd9a0' });
     }
+    if (bl.kind === 'arc') {
+      bl.t += dt / bl.dur;
+      const k = Math.min(1, bl.t);
+      bl.x = bl.sx0 + (bl.tx - bl.sx0) * k; bl.y = bl.sy0 + (bl.ty - bl.sy0) * k;
+      bl.h = Math.sin(k * Math.PI) * 150;
+      if (k >= 1) { bl.dead = true; G.shake = Math.max(G.shake, .18); sfx('boom', .6, () => beep(90, .2, 'sawtooth', .05, -40)); explode({ x: bl.tx, y: bl.ty, c: bl.c, splash: bl.splash, r: bl.r }, null); ring(bl.tx, bl.ty, '#fff', bl.splash, .35, 6); }
+      continue;
+    }
+    if (bl.kind === 'boom') {
+      bl.vy += 820 * dt; bl.spin = (bl.spin || 0) + dt * 18;
+      bl.vx = Math.sin(bl.age * 4) * 90;
+      if (bl.vy > 0 && !bl.back) { bl.back = true; bl.hits = new Set(); }   // can hit everything again on the way back
+      if (bl.back && bl.y > G.py - 60) { bl.dead = true; continue; }
+    }
+    if (bl.kind === 'mist' && bl.age > WEAPONS.spray.life) { bl.dead = true; continue; }
     bl.x += bl.vx * dt; bl.y += bl.vy * dt;
     if (bl.y < VP_Y || bl.x < -30 || bl.x > W + 30 || bl.y > H + 20 || bl.age > 3) { bl.dead = true; continue; }
 
     if (bl.kind === 'wave') {
       const half = bl.half * persp(bl.y);
       for (const e of targets()) {
-        if (e.dead || bl.hits.has(e)) continue;
+        if (e.dead || e.faded || bl.hits.has(e)) continue;
         const ex = sx(e.wx, e.y), er = e.r * persp(e.y);
         if (Math.abs(ex - bl.x) < half + er && Math.abs(e.y - bl.y) < er + 8) {
           bl.hits.add(e); paintEnemy(e, bl.c, e === G.boss);
@@ -871,6 +1057,18 @@ function update(dt) {
       }
     }
     if (popped && bl.kind !== 'pierce') { bl.dead = true; continue; }
+    // obstacles soak up paint (laser and boomerang go through after denting them)
+    let blocked = false;
+    for (const o of G.obs) {
+      if (o.dead || o.kind === 'puddle' || (bl.hitObs && bl.hitObs.has(o))) continue;
+      if (obsHit(o, bl.x, bl.y, bl.r)) {
+        damageObs(o, bl);
+        if (bl.kind === 'pierce' || bl.kind === 'boom') { (bl.hitObs = bl.hitObs || new Set()).add(o); }
+        else { blocked = true; }
+        break;
+      }
+    }
+    if (blocked) { bl.dead = true; continue; }
     let hit = null;
     for (const e of targets()) { if (!bl.hits.has(e) && touching(bl, e)) { hit = e; break; } }
     if (!hit) continue;
@@ -881,7 +1079,7 @@ function update(dt) {
       ring(bl.x, bl.y, '#e6f7ff', 22, .2, 3); sfx('reflect', .45, () => beep(2200, .03, 'sine', .02, 0));
       continue;
     }
-    if (bl.kind === 'pierce') { explode(bl, hit); continue; }   // laser keeps going
+    if (bl.kind === 'pierce' || bl.kind === 'boom') { explode(bl, hit); continue; }   // laser and boomerang keep going
     explode(bl, hit);
     if (bl.kind === 'bounce' && bl.bounces > 0) {
       bl.bounces--;
@@ -910,6 +1108,25 @@ function update(dt) {
     if (T.fly) e.wx = Math.max(-0.92, Math.min(0.92, e.baseWx + Math.sin(G.t * 2.4 + e.phase) * 0.38));
     else e.wx += Math.sin(e.wob * 0.3) * dt * 0.05;
     if (e.shieldHit > 0) e.shieldHit -= dt;
+    if (T.ghost) {
+      e.ghostT -= dt;
+      if (e.ghostT <= 0) { e.faded = !e.faded; e.ghostT = e.faded ? 1.3 : rnd(1.8, 2.6); }
+    }
+    if (T.wash) {
+      e.washT -= dt;
+      if (e.washT <= 0) {
+        e.washT = 3.4;
+        const ex = sx(e.wx, e.y), p = persp(e.y), R = 110 * p + 30;
+        let n = 0;
+        for (const o of G.enemies) {
+          if (o === e || o.dead || o.mask === 0) continue;
+          if (Math.hypot(sx(o.wx, o.y) - ex, o.y - e.y) < R) { o.mask = 0; o.soak = {}; o.colorPop = .25; n++; }
+        }
+        ring(ex, e.y - e.r * p, '#bfe8ff', R, .5, 6);
+        for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28; G.parts.push({ x: ex + Math.cos(a) * R * .5, y: e.y + Math.sin(a) * R * .3, vx: Math.cos(a) * 40, vy: -60, life: .7, r: rnd(3, 6), col: '#e6f6ff' }); }
+        if (n) addText(ex, e.y - e.r * p * 3, `🫧 ${n}마리 세탁!`, '#bfe8ff', 15, .9, true);
+      }
+    }
     if (T.shift) {
       e.shiftT -= dt;
       if (e.shiftT <= 0) {
@@ -927,6 +1144,23 @@ function update(dt) {
     }
   }
   G.enemies = G.enemies.filter(e => !e.dead);
+
+  // bomber chain reactions: splash the target colour onto neighbours
+  for (const bm of G.bombs) {
+    bm.t -= dt;
+    if (bm.t > 0 || bm.done) continue;
+    bm.done = true;
+    ring(bm.x, bm.y, COLOR[G.cfg.target].hex, bm.r, .4, 9); burst(bm.x, bm.y, COLOR[G.cfg.target].hex, 26, 320);
+    splat(bm.x, bm.y, COLOR[G.cfg.target].hex, bm.r * .5); G.shake = Math.max(G.shake, .2);
+    sfx('boom', .6, () => beep(90, .2, 'sawtooth', .05, -40));
+    for (const o of G.enemies.slice()) {
+      if (o.dead || o.faded) continue;
+      if (Math.hypot(sx(o.wx, o.y) - bm.x, o.y - bm.y) < bm.r) for (const c of PRIMS) if (G.cfg.target & c) { if (!o.dead) paintEnemy(o, c, false); }
+    }
+  }
+  G.bombs = G.bombs.filter(b => !b.done);
+
+  updateObstacles(dt);
 
   // boss
   if (G.boss) {
@@ -1027,7 +1261,9 @@ function draw() {
   if (G && G.shake > 0) ctx.translate(rnd(-5, 5) * G.shake * 2, rnd(-5, 5) * G.shake * 2);
 
   // background art
-  if (IMG.bg.naturalWidth) ctx.drawImage(IMG.bg, -6, -6, W + 12, H + 12);
+  const bgImg = IMG[['bg', 'bg2', 'bg3', 'bg4'][S ? (S.stage || 0) % 4 : 0]];
+  const bgUse = bgImg && bgImg.naturalWidth ? bgImg : IMG.bg;
+  if (bgUse.naturalWidth) ctx.drawImage(bgUse, -6, -6, W + 12, H + 12);
   else { ctx.fillStyle = '#2a2f38'; ctx.fillRect(-20, -20, W + 40, H + 40); }
 
   // scrolling centre dashes, evenly spaced in depth so they speed up toward the camera
@@ -1067,8 +1303,10 @@ function draw() {
   }
   ctx.globalAlpha = 1;
 
+  drawObstacles('ground');
   // gates
   for (const g of G.gates) drawGate(g);
+  drawObstacles('solid');
 
   // enemies sorted by y (far first)
   const ents = [...G.enemies];
@@ -1081,6 +1319,31 @@ function draw() {
   for (const bl of G.bullets) {
     const hex = bl.c === THINNER ? '#cfe8f5' : COLOR[bl.c].hex;
     const r = bl.r * (0.55 + persp(bl.y) * 0.6);
+    if (bl.kind === 'arc') {
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(bl.tx, bl.ty, bl.splash * .55, bl.splash * .2, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([5, 5]); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+      const y = bl.y - bl.h, rr = 9 + bl.h * .03;
+      const g = ctx.createRadialGradient(bl.x - rr * .3, y - rr * .3, 1, bl.x, y, rr);
+      g.addColorStop(0, '#fff'); g.addColorStop(.4, hex); g.addColorStop(1, shade(hex, -.45));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bl.x, y, rr, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(bl.x + rr * .5, y - rr * .9, 3 + Math.random() * 2, 0, 7); ctx.fill();
+      continue;
+    }
+    if (bl.kind === 'mist') {
+      const k = bl.age / WEAPONS.spray.life;
+      ctx.globalAlpha = .55 * (1 - k); ctx.fillStyle = hex;
+      ctx.beginPath(); ctx.arc(bl.x, bl.y, r * (1 + k * 2.2), 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      continue;
+    }
+    if (bl.kind === 'boom') {
+      const im = IMG.w_boomerang, s2 = 30 * (0.6 + persp(bl.y) * .5);
+      ctx.save(); ctx.translate(bl.x, bl.y); ctx.rotate(bl.spin || 0);
+      if (im && im.naturalWidth) ctx.drawImage(im, -s2 / 2, -s2 / 2, s2, s2);
+      else { ctx.fillStyle = hex; ctx.fillRect(-s2 / 2, -4, s2, 8); }
+      ctx.restore();
+      ctx.strokeStyle = hex; ctx.globalAlpha = .6; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(bl.x, bl.y, s2 * .62, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+      continue;
+    }
     if (bl.kind === 'wave') {
       const half = bl.half * persp(bl.y), th = 12 * persp(bl.y) + 4;
       ctx.save(); ctx.shadowColor = hex; ctx.shadowBlur = 14;
@@ -1127,6 +1390,21 @@ function draw() {
     if (bl.kind === 'bounce') { ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(bl.x, bl.y, rr * 0.65, -0.5, 1.8); ctx.stroke(); }
   }
 
+  // lightning bolts
+  for (const b of G.bolts) {
+    const hex = b.c === THINNER ? '#cfe8f5' : COLOR[b.c].hex;
+    ctx.save(); ctx.globalAlpha = Math.min(1, b.life / .12); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [col, lw] of [[hex, 9], ['#fffbe0', 3]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.shadowColor = hex; ctx.shadowBlur = lw > 5 ? 14 : 0;
+      ctx.beginPath(); ctx.moveTo(b.pts[0].x, b.pts[0].y);
+      for (let i = 1; i < b.pts.length; i++) {
+        const a = b.pts[i - 1], c = b.pts[i];
+        for (let k = 1; k <= 4; k++) { const f = k / 4; ctx.lineTo(a.x + (c.x - a.x) * f + (k < 4 ? rnd(-9, 9) : 0), a.y + (c.y - a.y) * f + (k < 4 ? rnd(-9, 9) : 0)); }
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   drawPlayer();
 
   drawInks();
@@ -1199,6 +1477,8 @@ function drawEnemy(e) {
     const h = r * 3.8, w = h * spr.width / spr.height;
     ctx.save(); ctx.translate(x, e.y + r * 1.15 + bob - lift); ctx.rotate(Math.sin(e.wob) * 0.06 + (k ? rnd(-0.08, 0.08) : 0));
     ctx.scale(sqx * pop, sqy * pop);
+    if (e.faded) ctx.globalAlpha = .22 + Math.sin(G.t * 10) * .06;
+    else if (T.ghost && e.ghostT < .5) ctx.globalAlpha = .6;   // about to vanish
     ctx.drawImage(spr, -w / 2, -h, w, h);
     ctx.restore();
   }
@@ -1211,7 +1491,14 @@ function drawEnemy(e) {
       ctx.fillStyle = i < e.shield ? '#cfd5e2' : 'rgba(255,255,255,.12)'; ctx.fill();
       ctx.lineWidth = 1.5; ctx.strokeStyle = '#141020'; ctx.stroke();
     }
-  } else drawNeed(x, e.y - r * 2.7 + bob - lift, e.mask, Math.max(0.7, p));
+  } else if (!e.faded) {
+    drawNeed(x, e.y - r * 2.7 + bob - lift, e.mask, Math.max(0.7, p));
+    if (T.soak) {   // half-soaked colours show as a ring around the hint dot
+      const half = PRIMS.filter(c => e.soak[c] === 1 && !(e.mask & c) && (G.cfg.target & c));
+      half.forEach((c, i) => { ctx.strokeStyle = COLOR[c].hex; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x + (i - (half.length - 1) / 2) * 14, e.y - r * 2.7 + bob - 14 * p, 7 * Math.max(.7, p), 0, 7); ctx.stroke(); });
+    }
+  }
+  if (T.wash && e.washT < .8) { ctx.strokeStyle = 'rgba(191,232,255,.8)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.ellipse(x, e.y, (110 * p + 30) * (1 - e.washT / .8 * .3), (110 * p + 30) * .4, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
 }
 
 var shieldCache = {};
@@ -1584,10 +1871,11 @@ document.getElementById('muteBtn').addEventListener('click', e => { e.stopPropag
 setMuted(muted);
 
 // ---------- Upgrade shop ----------
-const WEAPON_PRICE = { pistol: 0, shotgun: 60, gatling: 80, bazooka: 100, laser: 120, bounce: 120, homing: 140, roller: 150 };
+const WEAPON_PRICE = { pistol: 0, shotgun: 60, gatling: 80, spray: 90, bazooka: 100, laser: 120, bounce: 120, boomerang: 130, homing: 140, roller: 150, chain: 170, mortar: 190 };
 const WEAPON_DESC = {
   pistol: '균형 잡힌 기본 무기', shotgun: '3갈래 확산', gatling: '아주 빠른 연사', bazooka: '큰 폭발 범위',
   laser: '일렬로 관통', homing: '2발 자동 추적', bounce: '최대 3번 튕김', roller: '넓은 가로 물결',
+  spray: '근거리 부채꼴 분사', chain: '적 4마리에 연쇄 번개', mortar: '멀리 날아가 큰 폭발', boomerang: '갔다가 돌아오며 두 번 타격',
 };
 const MAX_LV = 10;
 const upCost = lv => 40 * lv;
@@ -1684,7 +1972,7 @@ document.getElementById('shopNext').addEventListener('click', () => {
 });
 
 // test hook
-window.__pbr = { get S() { return S; }, get G() { return G; }, get META() { return META; }, makeEnemy: (...a) => makeEnemy(...a), newStage: () => newStage(), spawnBoss: () => spawnBoss(), stageClear: () => stageClear(), audio: () => ({ loaded: Object.keys(BUF), music: currentMusic, state: actx && actx.state }) };
+window.__pbr = { get S() { return S; }, get G() { return G; }, get META() { return META; }, makeEnemy: (...a) => makeEnemy(...a), newStage: () => newStage(), spawnBoss: () => spawnBoss(), spawnObstacle: () => spawnObstacle(), stageClear: () => stageClear(), audio: () => ({ loaded: Object.keys(BUF), music: currentMusic, state: actx && actx.state }) };
 })();
 </script>
 </body>
