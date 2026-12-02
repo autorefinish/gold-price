@@ -1,0 +1,11 @@
+{
+  "appId": "com.paintbombrush.game",
+  "appName": "Paint Bomb Rush",
+  "webDir": "www",
+  "backgroundColor": "#14131c",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}
