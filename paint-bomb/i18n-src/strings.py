@@ -26,10 +26,10 @@ EN = {
  # weapons
  "w.pistol": "Paint Gun", "w.shotgun": "Shotgun", "w.gatling": "Gatling", "w.bazooka": "Bazooka", "w.laser": "Laser",
  "w.homing": "Homing Missile", "w.bounce": "Bounce Ball", "w.roller": "Paint Roller", "w.spray": "Spray",
- "w.chain": "Lightning Brush", "w.mortar": "Mortar", "w.boomerang": "Boomerang",
+ "w.chain": "Lightning Brush", "w.mortar": "Mortar", "w.boomerang": "Boomerang", "w.twin": "Twin Mixer",
  "wd.pistol": "Balanced starter", "wd.shotgun": "3-way spread", "wd.gatling": "Very fast fire", "wd.bazooka": "Big blast radius",
  "wd.laser": "Pierces a whole line", "wd.homing": "2 seeking shots", "wd.bounce": "Bounces up to 3 times", "wd.roller": "Wide rolling wave",
- "wd.spray": "Short-range fan spray", "wd.chain": "Chains to 4 monsters", "wd.mortar": "Lobbed, huge blast", "wd.boomerang": "Hits going out and coming back",
+ "wd.spray": "Short-range fan spray", "wd.chain": "Chains to 4 monsters", "wd.mortar": "Lobbed, huge blast", "wd.boomerang": "Hits going out and coming back", "wd.twin": "Fires both target colors at once",
  # monsters
  "e.grunt": "Slime", "e.runner": "Runner", "e.tank": "Golem", "e.knight": "Shield Knight", "e.bat": "Paint Bat", "e.splitter": "Splitter",
  "e.mini": "Mini", "e.chameleon": "Chameleon", "e.sponge": "Sponge", "e.ghost": "Ghost", "e.bomber": "Bomb Slime", "e.washer": "Wash Slime",
