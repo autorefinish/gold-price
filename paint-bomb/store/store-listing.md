@@ -68,5 +68,5 @@ Coins and upgrades carry over between runs. Pick Easy, Normal or Hard, and start
 - **Data safety:** The app does not collect or share any user data. (No data types collected; data is not encrypted in transit because nothing is transmitted.)
 - **Content rating (IARC questionnaire):** Category "Game". Violence: cartoon/fantasy violence against non-realistic creatures (paint splats, no blood). No sexual content, profanity, drugs, gambling, user interaction or location sharing. Expect roughly *Everyone / PEGI 7*.
 - **Target audience:** choose **13 and over** unless you want to enrol in Google Play's Families programme (that adds extra policy requirements).
-- **Privacy policy URL:** host `privacy-policy.html` (fill in the name and email first) — see the guide.
+- **Privacy policy URL:** host `privacy-policy.html` — see the guide.
 - **Countries:** all countries/regions. **Price:** free.

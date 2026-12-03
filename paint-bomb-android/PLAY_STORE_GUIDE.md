@@ -44,7 +44,7 @@ npm run open        # Android Studio로 열기 (또는 Android Studio에서 andr
 | 카테고리 | 게임 → 아케이드 |
 
 ## 6. 앱 콘텐츠 (정책) 설문
-- **개인정보처리방침 URL**: `privacy-policy.html`의 [DEVELOPER NAME], [CONTACT EMAIL]을 채운 뒤 공개 주소에 올리기.
+- **개인정보처리방침 URL**: `privacy-policy.html`(개발자명·연락처 입력 완료)을 공개 주소에 올리기.
   웹 빌드에 함께 들어가므로 itch.io/깃허브 페이지/본인 사이트 주소 + `/privacy-policy.html` 을 쓰면 됩니다.
 - **광고**: 없음
 - **데이터 보안**: "사용자 데이터를 수집하거나 공유하지 않음" (앱에 인터넷 권한도 없음)
