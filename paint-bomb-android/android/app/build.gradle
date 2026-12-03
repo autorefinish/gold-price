@@ -7,8 +7,9 @@ android {
         applicationId "com.paintbombrush.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // CI passes increasing numbers; Google Play needs a higher versionCode on every upload
+        versionCode((System.getenv('PBR_VERSION_CODE') ?: '1') as int)
+        versionName(System.getenv('PBR_VERSION_NAME') ?: "1.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +17,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            // upload key comes from CI secrets (never committed)
+            if (System.getenv('PBR_KEYSTORE')) {
+                storeFile file(System.getenv('PBR_KEYSTORE'))
+                storePassword System.getenv('PBR_STORE_PASSWORD')
+                keyAlias System.getenv('PBR_KEY_ALIAS')
+                keyPassword System.getenv('PBR_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv('PBR_KEYSTORE')) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
