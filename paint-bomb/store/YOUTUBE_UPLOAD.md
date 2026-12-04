@@ -1,5 +1,7 @@
 # YouTube 업로드 정보 — Paint Bomb Rush 게임플레이 영상
 
+✅ 게시 완료: https://youtube.com/shorts/eN05yezdnQ4
+
 파일: `paint-bomb-rush-gameplay.mp4` (1080×1920 세로, 약 48초 → **YouTube Shorts**로 자동 분류)
 
 ## 올리는 방법
