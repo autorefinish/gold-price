@@ -10,12 +10,20 @@
 |---|---|---|---|---|
 | itch.io | ✅ 공개 완료 | 인디 게이머 | — | 후원 |
 | Higgsfield 커뮤니티 | ✅ 게시 (Claude가 직접) | 크리에이터 | — | — |
+| GitHub Pages | 파일 올림 → 설정에서 켜기 1번 | 누구나 (내 웹 주소) | 쉬움 (1분) | — |
 | Game Jolt | 직접 업로드 | 인디 게이머, 청소년 | 쉬움 (10분) | 광고 수익 공유(선택) |
 | Newgrounds | 직접 업로드 | 북미 웹게임 팬 | 쉬움 (10분) | 광고 수익 공유(선택) |
 | CrazyGames | 심사 신청 | 월 3천만 명+ 전 세계 | 보통 (심사 1~3주) | 광고 수익 공유 |
 | Google Play | 진행 중 | 안드로이드 전체 | `PLAY_STORE_GUIDE.md` | — |
 
 ---
+
+## 0. GitHub Pages (내 무료 웹 주소)
+게임 파일은 `gh-pages` 브랜치에 올려 두었습니다. 한 번만 켜면 됩니다.
+1. https://github.com/autorefinish/gold-price/settings/pages
+2. **Source: Deploy from a branch**, Branch: **gh-pages** / **(root)** → **Save**
+3. 1~2분 뒤 주소: **https://autorefinish.github.io/gold-price/**
+   (개인정보처리방침: https://autorefinish.github.io/gold-price/privacy-policy.html — 구글 플레이에 쓰기 좋음)
 
 ## 1. Game Jolt (gamejolt.com)
 1. 가입 → 오른쪽 위 **+** → **Add Game**
@@ -42,7 +50,6 @@
 ## 4. 그 밖에 (나중에)
 - **Poki**: 초청/심사제. poki.com/developers 에서 신청 후 연락이 오면 진행
 - **GameDistribution**: 수백 개 사이트에 자동 배포되지만 광고 SDK 연동 필수 → 원하시면 연동 버전 제작
-- **GitHub Pages**: 저장소에서 무료 웹 주소(예: autorefinish.github.io/paint-bomb) 공개 가능
 
 ## 공통 주의사항
 - 모든 사이트에 **AI 생성 콘텐츠(그림·음악·번역·코드)** 사용을 사실대로 표시하세요.
