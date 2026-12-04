@@ -47,7 +47,7 @@
 | 연락처 이메일 | chem1046@gmail.com |
 
 ## 7단계. 앱 콘텐츠 (정책) 설문
-- **개인정보처리방침 URL**: `https://paintcolor.itch.io/paint-bomb-rush` (설명란에 개인정보 안내 포함)
+- **개인정보처리방침 URL**: `https://autorefinish.github.io/paint-bomb-rush/privacy-policy.html`
 - **광고**: 아니요
 - **앱 액세스 권한**: 모든 기능을 제한 없이 사용 가능
 - **데이터 보안**: "사용자 데이터를 수집하거나 공유하지 않음" (앱에 인터넷 권한도 없음)
