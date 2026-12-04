@@ -301,20 +301,26 @@ const W = 420, H = 760;
 const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 let scale = 1, pxRatio = 1;   // pxRatio: device pixels per game unit
+// Tall phones: the 420x760 world stays the same, the canvas grows. Up to HUD_TOP units go above the
+// world (the HUD sits there instead of covering the horizon); the rest is extra road below it.
+const HUD_TOP = 110, EXT_MAX = 380;
+let TOP = 0, BOT = 0, HT = H;
 function resize() {
   const vw = window.innerWidth, vh = window.innerHeight;
-  scale = Math.min(vw / W, vh / H);
+  const ext = Math.max(0, Math.min(EXT_MAX, Math.round(vh / vw * W - H)));
+  TOP = Math.min(ext, HUD_TOP); BOT = ext - TOP; HT = H + ext;
+  scale = Math.min(vw / W, vh / HT);
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   cv.style.width = (W * scale) + 'px';
-  cv.style.height = (H * scale) + 'px';
+  cv.style.height = (HT * scale) + 'px';
   cv.width = Math.round(W * scale * dpr);
-  cv.height = Math.round(H * scale * dpr);
+  cv.height = Math.round(HT * scale * dpr);
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
   ctx.imageSmoothingQuality = 'high';
   const pr = scale * dpr;
   if (Math.abs(pr - pxRatio) > 0.05) { pxRatio = pr; try { clearSpriteCache(); } catch (e) { /* cache not created yet on first call */ } }
   const g = document.getElementById('game');
-  g.style.width = (W * scale) + 'px'; g.style.height = (H * scale) + 'px';
+  g.style.width = (W * scale) + 'px'; g.style.height = (HT * scale) + 'px';
 }
 window.addEventListener('resize', resize);
 resize();
@@ -1444,8 +1450,18 @@ function draw() {
   // background art
   const bgImg = IMG[['bg', 'bg2', 'bg3', 'bg4'][S ? (S.stage || 0) % 4 : 0]];
   const bgUse = bgImg && bgImg.naturalWidth ? bgImg : IMG.bg;
+  if (bgUse.naturalWidth) {
+    const nw = bgUse.naturalWidth, nh = bgUse.naturalHeight, k = nh / (H + 12);
+    if (TOP > 0) ctx.drawImage(bgUse, 0, 0, nw, nh * 0.03, -6, -6, W + 12, TOP + 8);   // stretched sky behind the HUD
+    if (BOT > 0) {   // mirror the bottom of the road so the asphalt continues seamlessly
+      const sh = Math.min(nh, (BOT + 12) * k);
+      ctx.save(); ctx.translate(0, TOP + H + 5); ctx.scale(1, -1);
+      ctx.drawImage(bgUse, 0, nh - sh, nw, sh, -6, -sh / k, W + 12, sh / k);
+      ctx.restore();
+    }
+  } else { ctx.fillStyle = '#2a2f38'; ctx.fillRect(-20, -20, W + 40, HT + 40); }
+  ctx.translate(0, TOP);
   if (bgUse.naturalWidth) ctx.drawImage(bgUse, -6, -6, W + 12, H + 12);
-  else { ctx.fillStyle = '#2a2f38'; ctx.fillRect(-20, -20, W + 40, H + 40); }
 
   // scrolling centre dashes, evenly spaced in depth so they speed up toward the camera
   const off = G ? G.roadOff / 60 : 0;
@@ -1622,8 +1638,8 @@ function draw() {
   ctx.globalAlpha = 1;
 
   ctx.restore();
-  drawInkScreen();
-  if (G.flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flashT * 2.2})`; ctx.fillRect(0, 0, W, H); }
+  ctx.save(); ctx.translate(0, TOP); drawInkScreen(); ctx.restore();
+  if (G.flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${G.flashT * 2.2})`; ctx.fillRect(0, 0, W, HT); }
   drawHUD();
 }
 
@@ -1942,14 +1958,14 @@ function drawHUD() {
   if (G.intro > 0) {
     const a = Math.min(1, G.intro);
     ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, H * 0.33, W, 150);
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, (TOP + H * 0.33), W, 150);
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 18px system-ui, sans-serif';
-    ctx.fillText(`STAGE ${S.stage + 1}`, W / 2, H * 0.33 + 34);
+    ctx.fillText(`STAGE ${S.stage + 1}`, W / 2, (TOP + H * 0.33) + 34);
     ctx.fillStyle = COLOR[target].hex; ctx.font = '900 40px system-ui, sans-serif';
     ctx.lineWidth = 5; ctx.strokeStyle = '#000';
-    ctx.strokeText(_t('hud.target', { color: COLOR[target].name }), W / 2, H * 0.33 + 84); ctx.fillText(_t('hud.target', { color: COLOR[target].name }), W / 2, H * 0.33 + 84);
+    ctx.strokeText(_t('hud.target', { color: COLOR[target].name }), W / 2, (TOP + H * 0.33) + 84); ctx.fillText(_t('hud.target', { color: COLOR[target].name }), W / 2, (TOP + H * 0.33) + 84);
     ctx.fillStyle = '#ddd'; ctx.font = '700 16px system-ui, sans-serif';
-    ctx.fillText(_t('hud.mix', { mix: mixName(target) }), W / 2, H * 0.33 + 120);
+    ctx.fillText(_t('hud.mix', { mix: mixName(target) }), W / 2, (TOP + H * 0.33) + 120);
     ctx.globalAlpha = 1;
   }
 }
