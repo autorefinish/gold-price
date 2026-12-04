@@ -19,11 +19,11 @@
 ---
 
 ## 0. GitHub Pages (내 무료 웹 주소)
-게임 파일은 `gh-pages` 브랜치에 올려 두었습니다. 한 번만 켜면 됩니다.
-1. https://github.com/autorefinish/gold-price/settings/pages
-2. **Source: Deploy from a branch**, Branch: **gh-pages** / **(root)** → **Save**
-3. 1~2분 뒤 주소: **https://autorefinish.github.io/gold-price/**
-   (개인정보처리방침: https://autorefinish.github.io/gold-price/privacy-policy.html — 구글 플레이에 쓰기 좋음)
+게임 파일은 별도 저장소 `autorefinish/paint-bomb-rush` 의 main 브랜치에 있습니다. 한 번만 켜면 됩니다.
+1. https://github.com/autorefinish/paint-bomb-rush/settings/pages
+2. **Source: Deploy from a branch**, Branch: **main** / **(root)** → **Save**
+3. 1~2분 뒤 주소: **https://autorefinish.github.io/paint-bomb-rush/**
+   (개인정보처리방침: https://autorefinish.github.io/paint-bomb-rush/privacy-policy.html — 구글 플레이에 쓰기 좋음)
 
 ## 1. Game Jolt (gamejolt.com)
 1. 가입 → 오른쪽 위 **+** → **Add Game**
