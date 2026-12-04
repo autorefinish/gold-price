@@ -13,7 +13,7 @@
 | GitHub Pages | ✅ 공개 완료 (autorefinish.github.io/paint-bomb-rush) | 누구나 (내 웹 주소) | — | — |
 | YouTube Shorts | ✅ 게시 (youtube.com/shorts/eN05yezdnQ4) | 홍보 영상 | — | — |
 | Game Jolt | 크리에이터 신청함 (승인 대기) | 인디 게이머, 청소년 | 쉬움 (10분) | 광고 수익 공유(선택) |
-| Newgrounds | ✅ 공개 (newgrounds.com/portal/view/1065940, 심사 중) | 북미 웹게임 팬 | 쉬움 (10분) | 광고 수익 공유(선택) |
+| Newgrounds | ❌ 운영진이 비공개 처리 (AI 생성 콘텐츠 금지 정책) | 북미 웹게임 팬 | 쉬움 (10분) | 광고 수익 공유(선택) |
 | CrazyGames | 심사 신청 | 월 3천만 명+ 전 세계 | 보통 (심사 1~3주) | 광고 수익 공유 |
 | Google Play | 진행 중 | 안드로이드 전체 | `PLAY_STORE_GUIDE.md` | — |
 
