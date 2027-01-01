@@ -19,7 +19,7 @@ os.makedirs(out)
 shutil.copytree(os.path.join(GAME, 'assets'), os.path.join(out, 'assets'))
 
 html = open(os.path.join(GAME, 'index.html'), encoding='utf-8').read()
-head = '''<meta name="description" content="Mix paint to match the target color and splat the charging slime monsters! 12 weapons, 12 monsters, 4 bosses, daily challenges, 50 languages.">
+head = '''<meta name="description" content="Mix paint to match the target color and splat the charging slime monsters! 13 weapons, 12 monsters, 4 bosses, endless mode, achievements, skins, daily challenges, 50 languages.">
 <meta name="theme-color" content="#14131c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">

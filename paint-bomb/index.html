@@ -139,6 +139,39 @@
   .card h1 { background: linear-gradient(90deg, #ff3d5a, #ff8a1f, #ffd23f, #2fb457, #2f6fe4, #8e44c9); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 34px; font-weight: 900; }
   .rules { text-align: left; font-size: 13.5px; color: var(--muted); line-height: 1.55; margin: 10px 0 0; padding-left: 18px; }
   .rules b { color: var(--text); }
+  .sub-row { display: flex; gap: 6px; margin-top: 10px; }
+  .sub-row button { flex: 1; padding: 8px 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07);
+    color: var(--text); font: 800 13px system-ui, sans-serif; cursor: pointer; line-height: 1.25; }
+  .sub-row button small { display: block; font-weight: 700; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+  .sub-row button.endless { background: linear-gradient(135deg, rgba(47,111,228,.35), rgba(142,68,201,.35)); border-color: rgba(160,140,255,.5); }
+  .sub-row button:focus-visible, .pause-btn:focus-visible { outline: 3px solid #ffd23f; }
+  .set-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; text-align: left; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); font-weight: 800; font-size: 15px; }
+  .switch { position: relative; width: 52px; height: 30px; border-radius: 15px; border: 0; background: rgba(255,255,255,.2); cursor: pointer; flex: none; padding: 0; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch[aria-checked="true"] { background: #2fb457; }
+  .switch[aria-checked="true"]::after { transform: translateX(22px); }
+  .switch:focus-visible { outline: 3px solid #ffd23f; }
+  .ach-list { max-height: min(56vh, 460px); overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin: 10px 0; text-align: left; padding-right: 2px; }
+  .ach { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+  .ach.done { background: rgba(255,210,63,.12); border-color: rgba(255,210,63,.45); }
+  .ach .ic { font-size: 24px; width: 32px; text-align: center; flex: none; }
+  .ach.locked .ic { filter: grayscale(1); opacity: .55; }
+  .ach .mid { flex: 1; min-width: 0; }
+  .ach .nm { font-weight: 800; font-size: 13.5px; }
+  .ach .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-top: 5px; overflow: hidden; }
+  .ach .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd23f, #ff8a1f); }
+  .ach .pr { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .ach .rw { font-weight: 900; font-size: 12.5px; color: #ffe58a; white-space: nowrap; display: flex; align-items: center; gap: 3px; }
+  .ach-count { color: var(--muted); font-weight: 800; }
+  #toast { position: absolute; left: 50%; top: 12px; transform: translate(-50%, -140%); z-index: 30; pointer-events: none;
+    background: rgba(20,14,40,.95); border: 2px solid #ffd23f; border-radius: 14px; padding: 8px 14px; color: #fff; font: 800 13.5px system-ui, sans-serif;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5); transition: transform .35s cubic-bezier(.2,1.4,.4,1); max-width: 92%; text-align: center; }
+  #toast.show { transform: translate(-50%, 0); }
+  #toast small { display: block; color: #ffe58a; font-size: 12px; margin-top: 2px; }
+  .skin-img { height: 96px !important; width: auto !important; object-fit: contain; }
+  .pause-btn { position: absolute; bottom: 84px; right: 10px; width: 42px; height: 42px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3);
+    background: rgba(12,10,24,.75); color: #fff; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
 </style>
 </head>
 <body>
@@ -146,7 +179,8 @@
   <div id="game">
     <canvas id="cv"></canvas>
     <div id="controls" class="hidden"></div>
-    <button id="muteBtn" class="mute hidden" aria-label="Sound on/off" data-i18n-aria="ui.mute">🔊</button>
+    <button id="pauseBtn" class="pause-btn hidden" aria-label="Pause" data-i18n-aria="pause.title">⏸</button>
+    <div id="toast" role="status" aria-live="polite"></div>
 
     <div id="startScreen" class="overlay">
       <div class="card">
@@ -171,6 +205,30 @@
           <button class="btn ghost" id="startShop" data-i18n="ui.shop">🛒 Shop</button>
           <button class="btn" id="startBtn" data-i18n="ui.start">Start</button>
         </div>
+        <div class="sub-row">
+          <button class="endless" id="endlessBtn"></button>
+          <button id="achBtn"></button>
+          <button id="setBtn"></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pauseScreen" class="overlay hidden">
+      <div class="card">
+        <h2 id="pauseTitle"></h2>
+        <div class="set-list" id="setList"></div>
+        <div class="start-row">
+          <button class="btn ghost" id="pauseQuit"></button>
+          <button class="btn" id="pauseResume"></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="achScreen" class="overlay hidden">
+      <div class="card">
+        <h2><span data-i18n="ach.title">🏅 Achievements</span> <span class="ach-count" id="achCount"></span></h2>
+        <div class="ach-list" id="achList"></div>
+        <button class="btn" id="achClose" data-i18n="ui.close">Close</button>
       </div>
     </div>
 
@@ -183,6 +241,7 @@
         <div class="tabs" role="tablist">
           <button class="tab sel" id="tabWeapons" role="tab" data-i18n="shop.weapons">Weapons</button>
           <button class="tab" id="tabPerks" role="tab" data-i18n="shop.abilities">Abilities</button>
+          <button class="tab" id="tabSkins" role="tab" data-i18n="shop.skins">Skins</button>
         </div>
         <div class="shop-list" id="shopList"></div>
         <p class="shop-note" id="shopNote"></p>
@@ -218,7 +277,7 @@
 // ---------- Languages: English is built in, the other 49 load from assets/i18n/<code>.json ----------
 const LANGS = [["en", "English"], ["ko", "한국어"], ["ja", "日本語"], ["zh-CN", "简体中文"], ["zh-TW", "繁體中文"], ["es", "Español"], ["pt-BR", "Português (Brasil)"], ["fr", "Français"], ["de", "Deutsch"], ["it", "Italiano"], ["ru", "Русский"], ["ar", "العربية"], ["hi", "हिन्दी"], ["bn", "বাংলা"], ["id", "Bahasa Indonesia"], ["ms", "Bahasa Melayu"], ["th", "ไทย"], ["vi", "Tiếng Việt"], ["tr", "Türkçe"], ["pl", "Polski"], ["nl", "Nederlands"], ["sv", "Svenska"], ["nb", "Norsk bokmål"], ["da", "Dansk"], ["fi", "Suomi"], ["cs", "Čeština"], ["sk", "Slovenčina"], ["hu", "Magyar"], ["ro", "Română"], ["bg", "Български"], ["uk", "Українська"], ["el", "Ελληνικά"], ["he", "עברית"], ["fa", "فارسی"], ["ur", "اردو"], ["ta", "தமிழ்"], ["te", "తెలుగు"], ["mr", "मराठी"], ["gu", "ગુજરાતી"], ["kn", "ಕನ್ನಡ"], ["ml", "മലയാളം"], ["pa", "ਪੰਜਾਬੀ"], ["sw", "Kiswahili"], ["fil", "Filipino"], ["hr", "Hrvatski"], ["sr", "Српски"], ["sl", "Slovenščina"], ["lt", "Lietuvių"], ["lv", "Latviešu"], ["et", "Eesti"]];
 const RTL = ['ar', 'he', 'fa', 'ur'];
-const EN = {"color.0": "White", "color.1": "Red", "color.2": "Yellow", "color.4": "Blue", "color.3": "Orange", "color.6": "Green", "color.5": "Purple", "color.7": "Brown", "ui.title": "Paint Bomb Rush", "ui.tagline": "Paint the charging monsters in the <b>target color</b> to knock them out!", "ui.rule1": "<b>Drag</b> to move left and right. Firing is automatic", "ui.rule2": "Switch <b>paint color</b> with the buttons at the bottom", "ui.rule3": "A color not in the target <b>taints</b> a monster → reset it to white with <b>thinner</b>", "ui.rule4": "Paint splashes, so <b>nearby monsters get painted too</b>", "ui.rule5": "Drive through <b>gates</b> on the road to power up", "ui.mute": "Sound on/off", "ui.difficulty": "Difficulty", "ui.language": "Language", "ui.shop": "🛒 Shop", "ui.start": "Start", "ui.close": "Close", "ui.owned": "Owned", "ui.startStage": "Start stage", "ui.startFrom": "Start from stage {n}", "ui.thinner": "Thinner", "ui.titleScreen": "Title screen", "ui.nextTarget": "Next target: {dot} <b>{color}</b> ({mix})", "meta.best": "{diff} best", "meta.bestStage": "Best", "meta.weapons": "Weapons", "meta.coinX": "Coins ×{x}", "d.easy": "Easy", "d.normal": "Normal", "d.hard": "Hard", "dd.easy": "Slower, fewer monsters · Hearts +2", "dd.normal": "Standard difficulty", "dd.hard": "Faster and more of them · Hearts -1 · Coins ×1.5", "w.pistol": "Paint Gun", "w.shotgun": "Shotgun", "w.gatling": "Gatling", "w.bazooka": "Bazooka", "w.laser": "Laser", "w.homing": "Homing Missile", "w.bounce": "Bounce Ball", "w.roller": "Paint Roller", "w.spray": "Spray", "w.chain": "Lightning Brush", "w.mortar": "Mortar", "w.boomerang": "Boomerang", "wd.pistol": "Balanced starter", "wd.shotgun": "3-way spread", "wd.gatling": "Very fast fire", "wd.bazooka": "Big blast radius", "wd.laser": "Pierces a whole line", "wd.homing": "2 seeking shots", "wd.bounce": "Bounces up to 3 times", "wd.roller": "Wide rolling wave", "wd.spray": "Short-range fan spray", "wd.chain": "Chains to 4 monsters", "wd.mortar": "Lobbed, huge blast", "wd.boomerang": "Hits going out and coming back", "w.twin": "Twin Mixer", "wd.twin": "Fires both target colors at once", "e.grunt": "Slime", "e.runner": "Runner", "e.tank": "Golem", "e.knight": "Shield Knight", "e.bat": "Paint Bat", "e.splitter": "Splitter", "e.mini": "Mini", "e.chameleon": "Chameleon", "e.sponge": "Sponge", "e.ghost": "Ghost", "e.bomber": "Bomb Slime", "e.washer": "Wash Slime", "et.tank": "Must be painted twice", "et.knight": "Hit the shield 3 times to break it before painting", "et.bat": "Flies in a zigzag. Aim carefully", "et.splitter": "Splits into 2 white minis when defeated", "et.chameleon": "Changes color every few seconds. Be quick!", "et.sponge": "Each new color must hit twice to soak in", "et.ghost": "Paint passes through while it's see-through. Shoot when visible", "et.bomber": "Splashes the target color on nearby monsters when defeated (chain!)", "et.washer": "Washes nearby monsters back to white. Take it out first!", "o.barricade": "Barricade", "o.barrel": "Paint Barrel", "o.puddle": "Sticky Puddle", "ot.barricade": "Blocks paint. Shoot it down or dodge it!", "ot.barrel": "Rolling in! Hit it 3 times or dodge it", "ot.puddle": "Slows your movement", "b.boss": "King Slime", "b.octo": "Paint Octopus", "b.mirror": "Mirror Knight", "b.dragon": "Rainbow Dragon", "bt.boss": "Keeps summoning minions", "bt.octo": "Shoot the ink balls. If they hit, your view gets blotted", "bt.mirror": "Paint bounces off the raised shield. Attack when it's down!", "bt.dragon": "Flies side to side and keeps changing color", "g.ammo": "+1 Shot", "g.rate": "Fire rate +25%", "g.splash": "Splash +30%", "g.thinner": "Thinner +5", "g.hp": "Heart +1", "g.ammo_minus": "-1 Shot", "g.rate_minus": "Fire rate -20%", "g.thinner_minus": "Thinner -3", "dm.speed": "Lightning Dash", "dm.giant": "Giant Day", "dm.gold": "Gold Rush", "dm.roulette": "Weapon Roulette", "dm.swarm": "Swarm Attack", "dm.bossrush": "Boss Rush", "dmd.speed": "Monsters are 35% faster · Score ×1.3", "dmd.giant": "Monsters are big and slow but need painting twice · Score ×1.2", "dmd.gold": "Only 3 hearts · Coins ×2", "dmd.roulette": "Your weapon changes randomly every 8 seconds", "dmd.swarm": "60% more monsters · Score ×1.2", "dmd.bossrush": "Bosses come early and are 1.5× tougher", "fx.smashed": "Smashed!", "fx.pop": "Pop!", "fx.sticky": "Sticky!", "fx.bossAppears": "{name} appears!", "fx.shieldBroken": "Shield broken!", "fx.soaking": "Soaking in…", "fx.again": "Once more!", "fx.tainted": "Tainted!", "fx.boom": "Boom!", "fx.split": "Split!", "fx.combo": "{n} combo!", "fx.bossHit": "Hit! +100", "fx.washed": "🫧 {n} washed!", "fx.ink": "Ink!", "fx.shieldUp": "Shield!", "fx.reflecting": "Paint bounces off now", "hud.stage": "STAGE {n} · {icon} {diff} · Target", "hud.daily": "📅 Daily {n}/2 · {icon} {mod}", "hud.info": "{weapon} · Shots ×{lanes} · Rate x{rate} · Splash x{splash}", "hud.newEnemy": "NEW MONSTER!", "hud.target": "Target: {color}", "hud.mix": "Mix {mix} to paint them!", "daily.card": "📅 Today's challenge", "daily.weapon": "Weapon: {weapon}", "daily.targets": "Target {a} → {b}", "daily.todayBest": "Today's best {n}", "daily.streak": "🔥 {n}-day streak", "daily.everyday": "Daily coin reward!", "daily.claimed": "Reward claimed", "daily.go": "Play", "daily.rank": "🏆 Ranking", "daily.done": "🏆 Daily challenge complete!", "daily.over": "Daily challenge over", "daily.scoreMul": "Score {score} × {mul}", "daily.newBest": "Today's best!", "daily.tries": "Tries: {n}", "daily.reward": "Today's reward", "daily.finishBonus": "(includes finish bonus)", "daily.rewardDone": "Today's reward is already claimed. Go for a new record!", "daily.retry": "Try again", "daily.stage1": "Stage 1 clear! 🎉", "daily.stage2": "Stage 2 ▶", "board.login": "The ranking is shared with people this game is shared with (sign-in required)", "board.loading": "Loading ranking…", "board.empty": "No records yet today. Be the first!", "board.title": "🏆 Today's ranking", "board.me": "Me", "board.player": "Player", "board.error": "Couldn't load the ranking", "clear.title": "STAGE {n} CLEAR! 🎉", "clear.hpBonus": "Heart bonus +{n}", "clear.reward": "Clear reward", "clear.openShop": "🛒 Open shop", "over.title": "GAME OVER", "over.reached": "{icon} {diff} · Reached STAGE {n}", "over.newBest": "New {diff} best!", "over.best": "{diff} best {n}", "over.thisRun": "This run", "over.keep": "Coins and upgrades are kept. Get stronger and try again!", "over.retry": "Play again", "shop.title": "🛒 Upgrade Shop", "shop.weapons": "Weapons", "shop.abilities": "Abilities", "shop.note": "The next stage starts with {weapon}", "shop.next": "Next stage ▶", "shop.startGame": "Start game ▶", "shop.buy": "Buy", "shop.equip": "Equip", "shop.equipped": "Equipped", "shop.notOwned": "Not owned", "shop.lvBonus": "Rate/splash +{n}%", "shop.full": "Already full", "shop.done": "Done", "shop.maxLevel": "Max level", "pk.hp": "Max hearts +1", "pk.thinner": "Starting thinner +3", "pk.ammo": "Starting shots +1", "pk.coin": "Coin bonus +15%", "pk.heal": "Full heal", "pkd.hp": "Hearts {a} → {b}", "pkd.thinner": "Thinner at stage start {a} → {b}", "pkd.ammo": "Start each stage with {a} → {b} lanes", "pkd.coin": "Coin gain +{a}% → +{b}%", "pkd.heal": "Start the next stage with full hearts"};
+const EN = {"color.0": "White", "color.1": "Red", "color.2": "Yellow", "color.4": "Blue", "color.3": "Orange", "color.6": "Green", "color.5": "Purple", "color.7": "Brown", "ui.title": "Paint Bomb Rush", "ui.tagline": "Paint the charging monsters in the <b>target color</b> to knock them out!", "ui.rule1": "<b>Drag</b> to move left and right. Firing is automatic", "ui.rule2": "Switch <b>paint color</b> with the buttons at the bottom", "ui.rule3": "A color not in the target <b>taints</b> a monster → reset it to white with <b>thinner</b>", "ui.rule4": "Paint splashes, so <b>nearby monsters get painted too</b>", "ui.rule5": "Drive through <b>gates</b> on the road to power up", "ui.mute": "Sound on/off", "ui.difficulty": "Difficulty", "ui.language": "Language", "ui.shop": "🛒 Shop", "ui.start": "Start", "ui.close": "Close", "ui.owned": "Owned", "ui.startStage": "Start stage", "ui.startFrom": "Start from stage {n}", "ui.thinner": "Thinner", "ui.titleScreen": "Title screen", "ui.nextTarget": "Next target: {dot} <b>{color}</b> ({mix})", "meta.best": "{diff} best", "meta.bestStage": "Best", "meta.weapons": "Weapons", "meta.coinX": "Coins ×{x}", "d.easy": "Easy", "d.normal": "Normal", "d.hard": "Hard", "dd.easy": "Slower, fewer monsters · Hearts +2", "dd.normal": "Standard difficulty", "dd.hard": "Faster and more of them · Hearts -1 · Coins ×1.5", "w.pistol": "Paint Gun", "w.shotgun": "Shotgun", "w.gatling": "Gatling", "w.bazooka": "Bazooka", "w.laser": "Laser", "w.homing": "Homing Missile", "w.bounce": "Bounce Ball", "w.roller": "Paint Roller", "w.spray": "Spray", "w.chain": "Lightning Brush", "w.mortar": "Mortar", "w.boomerang": "Boomerang", "wd.pistol": "Balanced starter", "wd.shotgun": "3-way spread", "wd.gatling": "Very fast fire", "wd.bazooka": "Big blast radius", "wd.laser": "Pierces a whole line", "wd.homing": "2 seeking shots", "wd.bounce": "Bounces up to 3 times", "wd.roller": "Wide rolling wave", "wd.spray": "Short-range fan spray", "wd.chain": "Chains to 4 monsters", "wd.mortar": "Lobbed, huge blast", "wd.boomerang": "Hits going out and coming back", "w.twin": "Twin Mixer", "wd.twin": "Fires both target colors at once", "e.grunt": "Slime", "e.runner": "Runner", "e.tank": "Golem", "e.knight": "Shield Knight", "e.bat": "Paint Bat", "e.splitter": "Splitter", "e.mini": "Mini", "e.chameleon": "Chameleon", "e.sponge": "Sponge", "e.ghost": "Ghost", "e.bomber": "Bomb Slime", "e.washer": "Wash Slime", "et.tank": "Must be painted twice", "et.knight": "Hit the shield 3 times to break it before painting", "et.bat": "Flies in a zigzag. Aim carefully", "et.splitter": "Splits into 2 white minis when defeated", "et.chameleon": "Changes color every few seconds. Be quick!", "et.sponge": "Each new color must hit twice to soak in", "et.ghost": "Paint passes through while it's see-through. Shoot when visible", "et.bomber": "Splashes the target color on nearby monsters when defeated (chain!)", "et.washer": "Washes nearby monsters back to white. Take it out first!", "o.barricade": "Barricade", "o.barrel": "Paint Barrel", "o.puddle": "Sticky Puddle", "ot.barricade": "Blocks paint. Shoot it down or dodge it!", "ot.barrel": "Rolling in! Hit it 3 times or dodge it", "ot.puddle": "Slows your movement", "b.boss": "King Slime", "b.octo": "Paint Octopus", "b.mirror": "Mirror Knight", "b.dragon": "Rainbow Dragon", "bt.boss": "Keeps summoning minions", "bt.octo": "Shoot the ink balls. If they hit, your view gets blotted", "bt.mirror": "Paint bounces off the raised shield. Attack when it's down!", "bt.dragon": "Flies side to side and keeps changing color", "g.ammo": "+1 Shot", "g.rate": "Fire rate +25%", "g.splash": "Splash +30%", "g.thinner": "Thinner +5", "g.hp": "Heart +1", "g.ammo_minus": "-1 Shot", "g.rate_minus": "Fire rate -20%", "g.thinner_minus": "Thinner -3", "dm.speed": "Lightning Dash", "dm.giant": "Giant Day", "dm.gold": "Gold Rush", "dm.roulette": "Weapon Roulette", "dm.swarm": "Swarm Attack", "dm.bossrush": "Boss Rush", "dmd.speed": "Monsters are 35% faster · Score ×1.3", "dmd.giant": "Monsters are big and slow but need painting twice · Score ×1.2", "dmd.gold": "Only 3 hearts · Coins ×2", "dmd.roulette": "Your weapon changes randomly every 8 seconds", "dmd.swarm": "60% more monsters · Score ×1.2", "dmd.bossrush": "Bosses come early and are 1.5× tougher", "fx.smashed": "Smashed!", "fx.pop": "Pop!", "fx.sticky": "Sticky!", "fx.bossAppears": "{name} appears!", "fx.shieldBroken": "Shield broken!", "fx.soaking": "Soaking in…", "fx.again": "Once more!", "fx.tainted": "Tainted!", "fx.boom": "Boom!", "fx.split": "Split!", "fx.combo": "{n} combo!", "fx.bossHit": "Hit! +100", "fx.washed": "🫧 {n} washed!", "fx.ink": "Ink!", "fx.shieldUp": "Shield!", "fx.reflecting": "Paint bounces off now", "hud.stage": "STAGE {n} · {icon} {diff} · Target", "hud.daily": "📅 Daily {n}/2 · {icon} {mod}", "hud.info": "{weapon} · Shots ×{lanes} · Rate x{rate} · Splash x{splash}", "hud.newEnemy": "NEW MONSTER!", "hud.target": "Target: {color}", "hud.mix": "Mix {mix} to paint them!", "daily.card": "📅 Today's challenge", "daily.weapon": "Weapon: {weapon}", "daily.targets": "Target {a} → {b}", "daily.todayBest": "Today's best {n}", "daily.streak": "🔥 {n}-day streak", "daily.everyday": "Daily coin reward!", "daily.claimed": "Reward claimed", "daily.go": "Play", "daily.rank": "🏆 Ranking", "daily.done": "🏆 Daily challenge complete!", "daily.over": "Daily challenge over", "daily.scoreMul": "Score {score} × {mul}", "daily.newBest": "Today's best!", "daily.tries": "Tries: {n}", "daily.reward": "Today's reward", "daily.finishBonus": "(includes finish bonus)", "daily.rewardDone": "Today's reward is already claimed. Go for a new record!", "daily.retry": "Try again", "daily.stage1": "Stage 1 clear! 🎉", "daily.stage2": "Stage 2 ▶", "board.login": "The ranking is shared with people this game is shared with (sign-in required)", "board.loading": "Loading ranking…", "board.empty": "No records yet today. Be the first!", "board.title": "🏆 Today's ranking", "board.me": "Me", "board.player": "Player", "board.error": "Couldn't load the ranking", "clear.title": "STAGE {n} CLEAR! 🎉", "clear.hpBonus": "Heart bonus +{n}", "clear.reward": "Clear reward", "clear.openShop": "🛒 Open shop", "over.title": "GAME OVER", "over.reached": "{icon} {diff} · Reached STAGE {n}", "over.newBest": "New {diff} best!", "over.best": "{diff} best {n}", "over.thisRun": "This run", "over.keep": "Coins and upgrades are kept. Get stronger and try again!", "over.retry": "Play again", "shop.title": "🛒 Upgrade Shop", "shop.weapons": "Weapons", "shop.abilities": "Abilities", "shop.note": "The next stage starts with {weapon}", "shop.next": "Next stage ▶", "shop.startGame": "Start game ▶", "shop.buy": "Buy", "shop.equip": "Equip", "shop.equipped": "Equipped", "shop.notOwned": "Not owned", "shop.lvBonus": "Rate/splash +{n}%", "shop.full": "Already full", "shop.done": "Done", "shop.maxLevel": "Max level", "pk.hp": "Max hearts +1", "pk.thinner": "Starting thinner +3", "pk.ammo": "Starting shots +1", "pk.coin": "Coin bonus +15%", "pk.heal": "Full heal", "pkd.hp": "Hearts {a} → {b}", "pkd.thinner": "Thinner at stage start {a} → {b}", "pkd.ammo": "Start each stage with {a} → {b} lanes", "pkd.coin": "Coin gain +{a}% → +{b}%", "pkd.heal": "Start the next stage with full hearts", "pause.title": "⏸ Paused", "pause.resume": "Resume", "set.title": "⚙️ Settings", "set.short": "Settings", "set.music": "Music", "set.sfx": "Sound effects", "set.vib": "Vibration", "ach.title": "🏅 Achievements", "ach.short": "Achievements", "ach.unlocked": "Achievement unlocked!", "ad.kills": "Monsters painted: {n}", "ad.bosses": "Bosses defeated: {n}", "ad.stage": "Stages cleared: {n}", "ad.combo": "Best combo: {n}", "ad.perfect": "Flawless clears (no hearts lost): {n}", "ad.hard": "Stages cleared on Hard: {n}", "ad.coins": "Total coins earned: {n}", "ad.weapons": "Weapons owned: {n}", "ad.maxlv": "Weapon level: Lv {n}", "ad.daily": "Daily challenges completed: {n}", "ad.streak": "Daily streak: {n} days", "ad.endless": "Endless waves cleared: {n}", "ad.gates": "Gates driven through: {n}", "ad.thinner": "Thinner shots used: {n}", "ad.skins": "Skins owned: {n}", "endless.title": "Endless", "endless.desc": "Survive the waves", "endless.bestWave": "Best wave {n}", "endless.over": "♾ Endless over", "endless.reached": "Reached WAVE {n}", "endless.newBest": "New Endless best!", "endless.best": "Endless best {n}", "hud.endless": "♾ ENDLESS · WAVE {n} · Target", "shop.skins": "Skins", "sk.default": "Painter", "sk.ninja": "Ninja", "sk.pirate": "Pirate", "sk.astro": "Astronaut", "sk.knight": "Knight", "sk.robot": "Gold Robot"};
 let STR = EN, LANG = 'en';
 function _t(k, v) {
   let s = STR[k] != null ? STR[k] : (EN[k] != null ? EN[k] : k);
@@ -336,6 +395,15 @@ const sx = (wx, y) => W / 2 + wx * halfRoad(y);
 // ---------- Art assets (generated with Higgsfield) ----------
 const IMG = {};
 const ASSETS = ['bg', 'bg2', 'bg3', 'bg4', 'player', 'shield', 'ob_barricade', 'ob_barrel', 'ob_puddle', ...['pistol', 'shotgun', 'gatling', 'bazooka', 'laser', 'homing', 'bounce', 'roller', 'spray', 'chain', 'mortar', 'boomerang', 'twin'].map(w => 'w_' + w), ...['grunt', 'runner', 'tank', 'boss', 'knight', 'bat', 'splitter', 'chameleon', 'octo', 'mirror', 'dragon', 'sponge', 'ghost', 'bomber', 'washer'].flatMap(k => [k + '_goo', k + '_rest'])];
+const SKINS = [
+  { id: 'default', img: 'player', price: 0 },
+  { id: 'ninja', img: 'skin_ninja', price: 300 },
+  { id: 'pirate', img: 'skin_pirate', price: 450 },
+  { id: 'astro', img: 'skin_astro', price: 600 },
+  { id: 'knight', img: 'skin_knight', price: 800 },
+  { id: 'robot', img: 'skin_robot', price: 1200 },
+];
+ASSETS.push(...SKINS.slice(1).map(k => k.img));
 let assetsLeft = ASSETS.length;
 const assetsReady = new Promise(res => {
   ASSETS.forEach(n => {
@@ -417,8 +485,16 @@ function beep(freq, dur, type = 'square', vol = 0.04, slide = 0) {
 }
 
 // ---------- Sampled audio (music + effects generated with Higgsfield) ----------
-let sfxBus = null, musicBus = null, muted = false;
-try { muted = localStorage.getItem('pbr_muted') === '1'; } catch (e) {}
+let sfxBus = null, musicBus = null;
+// player settings: music, sound effects, vibration (older builds only had a single mute switch)
+const SET = { music: true, sfx: true, vib: true };
+try {
+  const j = localStorage.getItem('pbr_settings');
+  if (j) Object.assign(SET, JSON.parse(j));
+  else if (localStorage.getItem('pbr_muted') === '1') { SET.music = false; SET.sfx = false; }
+} catch (e) {}
+function saveSettings() { try { localStorage.setItem('pbr_settings', JSON.stringify(SET)); } catch (e) {} }
+function vib(ms) { if (SET.vib && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
 const SFX_FILES = ['shoot', 'splat', 'pop', 'boss_hit', 'powerup', 'hurt', 'clang', 'ink', 'laser', 'roar', 'reflect', 'clear', 'over'];
 const MUSIC_FILES = ['bgm_stage', 'bgm_boss'];
 const BUF = {};
@@ -430,9 +506,9 @@ function initAudio() {
   if (actx.state === 'suspended') actx.resume();
   if (sfxBus) return;
   const master = actx.createGain(); master.connect(actx.destination);
-  sfxBus = actx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(master);
-  musicBus = actx.createGain(); musicBus.gain.value = 0.45; musicBus.connect(master);
-  audioMaster = master; master.gain.value = muted ? 0 : 1;
+  sfxBus = actx.createGain(); sfxBus.connect(master);
+  musicBus = actx.createGain(); musicBus.connect(master);
+  audioMaster = master; applyAudio();
   for (const n of [...SFX_FILES, ...MUSIC_FILES]) {
     fetch('assets/audio/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject())
       .then(b => actx.decodeAudioData(b)).then(buf => { BUF[n] = buf; if (n === pendingMusic) playMusic(n); })
@@ -472,11 +548,9 @@ function stopMusic(fade = 0.4) {
   src.stop(t + fade + 0.05);
   musicSrc = null; currentMusic = null;
 }
-function setMuted(m) {
-  muted = m;
-  try { localStorage.setItem('pbr_muted', m ? '1' : '0'); } catch (e) {}
-  if (audioMaster) audioMaster.gain.value = m ? 0 : 1;
-  const b = document.getElementById('muteBtn'); if (b) b.textContent = m ? '🔇' : '🔊';
+function applyAudio() {
+  if (sfxBus) sfxBus.gain.value = SET.sfx ? 0.9 : 0;
+  if (musicBus) musicBus.gain.value = SET.music ? 0.45 : 0;
 }
 
 // ---------- Weapons ----------
@@ -504,6 +578,11 @@ const STAGES = [
   { target: R | B, pool: [0, R, B, Y, R, B, R | Y, Y | B],   rate: 1.3, speed: 34, len: 46 },
   { target: 7,     pool: [0, R, Y, B, R | Y, Y | B, R | B],  rate: 1.4, speed: 36, len: 48 },
 ];
+const endlessBossWave = n => n % 3 === 2;
+function endlessCfg(n) {
+  const targets = [R | Y, Y | B, R | B, 7], c = stageCfg(Math.min(n, 3));
+  return { ...c, target: n < 4 ? c.target : targets[n % 4], rate: 1.0 + n * 0.11, speed: 28 + n * 2.2, len: 24 };
+}
 function stageCfg(n) {
   if (n < STAGES.length) return STAGES[n];
   const targets = [R | Y, Y | B, R | B, 7];
@@ -549,8 +628,10 @@ function freshMeta() {
   return { v: 1, coins: 0, owned: { pistol: 1 }, perm: { hp: 0, thinner: 0, ammo: 0, coin: 0 }, equip: 'pistol',
     bestScore: 0, bestStage: 0, runs: 0, totalCoins: 0, startStage: 0, savedAt: 0,
     diff: 'normal', bestByDiff: { easy: 0, normal: 0, hard: 0 },
-    daily: { day: '', best: 0, tries: 0, streak: 0, lastDay: '', rewarded: '' } };
+    daily: { day: '', best: 0, tries: 0, streak: 0, lastDay: '', rewarded: '' },
+    stats: freshStats(), ach: {}, skins: { default: 1 }, skin: 'default', endlessBest: 0, endlessScore: 0 };
 }
+function freshStats() { return { kills: 0, bosses: 0, combo: 0, perfect: 0, hard: 0, daily: 0, gates: 0, thinner: 0 }; }
 function loadMeta() {
   let m = null;
   try { const j = localStorage.getItem(META_KEY); if (j) m = JSON.parse(j); } catch (e) {}
@@ -558,6 +639,7 @@ function loadMeta() {
   m.perm = Object.assign(freshMeta().perm, m.perm);
   m.bestByDiff = Object.assign(freshMeta().bestByDiff, m.bestByDiff);
   m.daily = Object.assign(freshMeta().daily, m.daily);
+  m.stats = Object.assign(freshStats(), m.stats); m.ach = m.ach || {}; m.skins = Object.assign({ default: 1 }, m.skins);
   try { m.bestScore = Math.max(m.bestScore, +localStorage.getItem('pbr_best') || 0); } catch (e) {}
   return m;
 }
@@ -587,6 +669,7 @@ async function connectCloud() {
       const remote = JSON.parse(snap.data().json);
       if ((remote.savedAt || 0) > (META.savedAt || 0) && !S) {   // never swap saves mid-run
         META = Object.assign(freshMeta(), remote); META.perm = Object.assign(freshMeta().perm, META.perm);
+        META.stats = Object.assign(freshStats(), META.stats); META.skins = Object.assign({ default: 1 }, META.skins);
         try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {}
         renderStartMeta();
         return;
@@ -600,7 +683,7 @@ function syncMeta() { if (!S) return; META.coins = S.coins; if (!S.daily) META.e
 window.addEventListener('pagehide', () => { syncMeta(); saveMeta(true); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { syncMeta(); saveMeta(true); } });
 
-function newRun(daily) {
+function newRun(daily, endless) {
   S = {
     stage: 0, score: 0, hp: 5, maxHp: 5,
     weapon: 'pistol', extra: 0, rateMul: 1, splashMul: 1,
@@ -620,20 +703,27 @@ function newRun(daily) {
     S.owned = Object.fromEntries(Object.keys(WEAPONS).map(w => [w, 3]));
     S.equip = d.weapon; S.maxHp = d.mod === 'gold' ? 3 : 5; S.hp = S.maxHp; S.thinner = 8;
   }
+  if (endless) {
+    // endless: own weapons and perks, normal difficulty, waves roll on without the shop
+    S.endless = true; S.diff = 'normal'; S.stage = 0;
+    S.maxHp = Math.max(3, 5 + S.perm.hp); S.hp = S.maxHp;
+  }
+  S.startHp = S.hp;
 }
 let G; // per-stage
 function newStage() {
   clearSpriteCache();   // only this stage's colours get rebuilt, keeps memory low on phones
   playMusic('bgm_stage');
-  const D = DIFF(), base = S.daily ? dailyStageCfg(S.daily, S.stage) : stageCfg(S.stage);
+  const D = DIFF(), base = S.daily ? dailyStageCfg(S.daily, S.stage) : S.endless ? endlessCfg(S.stage) : stageCfg(S.stage);
   const cfg = { ...base, speed: base.speed * D.speed, rate: base.rate * D.spawn };
   G = {
     cfg, t: 0, dist: 0, spawnT: 1.2, gateT: 6, fireT: 0,
     px: 0, tx: 0, py: H - 150,
     bullets: [], enemies: [], gates: [], parts: [], splats: [], texts: [], rings: [], corpses: [], bombs: [], bolts: [], obs: [], obsT: 9, slowT: 0, obsSeen: {}, coinFx: [], inks: [], inkT: 0, inkBlobs: [], bossBanner: 0, hitstop: 0, flashT: 0,
     boss: null, bossSpawned: false, intro: 2.4, combo: 0, comboT: 0, shake: 0, over: false, cleared: false,
-    roadOff: 0,
+    roadOff: 0, hurtAny: false,
   };
+  if (S.endless && S.stage > 0) G.intro = 1.6;
   // the starting paint should be useful
   const firstPrim = PRIMS.find(p => cfg.target & p);
   S.paint = firstPrim;
@@ -1012,6 +1102,8 @@ function killEnemy(e) {
   G.shake = Math.max(G.shake, e.type === 'tank' ? 0.22 : 0.1);
   G.flashT = Math.max(G.flashT, 0.06);
   G.combo++; G.comboT = 1.6;
+  META.stats.kills++; if (G.combo > META.stats.combo) META.stats.combo = G.combo;
+  checkAch();
   const pts = TYPES[e.type].pts * Math.min(5, 1 + Math.floor(G.combo / 5));
   S.score += pts;
   gainCoins(Math.max(1, Math.round(TYPES[e.type].pts / 5)), x, e.y - e.r * p * 3);
@@ -1031,7 +1123,8 @@ function bossHit(b) {
   burst(x, b.y, COLOR[G.cfg.target].hex, 30, 280);
   addText(x, b.y - 90, _t('fx.bossHit'), '#ffd23f', 30, 1, true);
   sfx('boss_hit', .9, () => beep(220, .25, 'square', .06, -100));
-  if (b.hp <= 0) { stageClear(); return; }
+  vib(25);
+  if (b.hp <= 0) { META.stats.bosses++; checkAch(); stageClear(); return; }
   // boss changes colour: sometimes a contaminating one
   b.mask = pick(bossMasks());
 }
@@ -1073,7 +1166,7 @@ function fire() {
     }
   }
   if (S.paint === THINNER) {
-    S.thinner--;
+    S.thinner--; META.stats.thinner++;
     S.paint = S.prevPaint && S.prevPaint !== THINNER ? S.prevPaint : PRIMS.find(p => G.cfg.target & p);
     refreshControls();
   }
@@ -1179,7 +1272,7 @@ function update(dt) {
     if (G.gateT <= 0 && G.dist < 0.92) { spawnGate(); G.gateT = rnd(7, 10); G.obsT = Math.max(G.obsT, 2.5); }
     G.obsT -= dt;
     if (G.obsT <= 0 && G.dist < 0.9) { spawnObstacle(); G.obsT = (rnd(5.5, 8.5) - Math.min(2, S.stage * .3)) * DIFF().obs; }
-    if (G.dist >= 1) spawnBoss();
+    if (G.dist >= 1) { if (S.endless && !endlessBossWave(S.stage)) { endlessNext(); return; } spawnBoss(); }
   }
 
   // fire
@@ -1406,7 +1499,7 @@ function update(dt) {
       g.used = true;
       const side = G.px < 0 ? 0 : 1;
       const opt = g.opts[side];
-      opt.apply();
+      opt.apply(); META.stats.gates++; checkAch();
       addText(sx(side ? 0.5 : -0.5, G.py), G.py - 60, opt.icon + ' ' + opt.label, opt.bad ? '#ff6b6b' : '#7dffa0', 22, 1.2);
       if (opt.bad) beep(180, .25, 'triangle', .06, -80); else sfx('powerup', .7, () => beep(880, .18, 'triangle', .06, 400));
       g.pickSide = side; g.fade = 0.4;
@@ -1436,9 +1529,9 @@ function update(dt) {
 }
 
 function hurt(n) {
-  S.hp -= n; G.shake = 0.35; G.combo = 0;
+  S.hp -= n; G.shake = 0.35; G.combo = 0; G.hurtAny = true;
   sfx('hurt', .8, () => beep(120, .25, 'sawtooth', .06, -60));
-  if (navigator.vibrate) navigator.vibrate(60);
+  vib(60);
   if (S.hp <= 0) { S.hp = 0; gameOver(); }
 }
 
@@ -1847,7 +1940,8 @@ function drawPlayer() {
   ctx.beginPath(); ctx.ellipse(x, y + 44, 30, 10, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = hex; ctx.lineWidth = 4; ctx.globalAlpha = 0.85;
   ctx.beginPath(); ctx.ellipse(x, y + 44, 34, 12, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
-  const im = IMG.player;
+  const sk = SKINS.find(k => k.id === META.skin);
+  const im = (sk && IMG[sk.img] && IMG[sk.img].naturalWidth) ? IMG[sk.img] : IMG.player;
   if (im.naturalWidth) {
     const h = 140, w = h * im.naturalWidth / im.naturalHeight;
     ctx.drawImage(im, x - w / 2, y + 48 - h + Math.sin(G.t * 12) * 2, w, h);
@@ -1883,7 +1977,7 @@ function drawHUD() {
   ctx.fillStyle = tg; ctx.beginPath(); ctx.arc(tx, ty, 24, 0, 7); ctx.fill();
   ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
   ctx.textAlign = 'left'; ctx.fillStyle = '#b8b0d6'; ctx.font = '800 11px system-ui, sans-serif';
-  ctx.fillText(S.daily ? _t('hud.daily', { n: S.stage + 1, icon: DAILY_MODS[S.daily.mod].icon, mod: DAILY_MODS[S.daily.mod].name }) : _t('hud.stage', { n: S.stage + 1, icon: DIFF().icon, diff: DIFF().name }), 74, 28);
+  ctx.fillText(S.endless ? _t('hud.endless', { n: S.stage + 1 }) : S.daily ? _t('hud.daily', { n: S.stage + 1, icon: DAILY_MODS[S.daily.mod].icon, mod: DAILY_MODS[S.daily.mod].name }) : _t('hud.stage', { n: S.stage + 1, icon: DIFF().icon, diff: DIFF().name }), 74, 28);
   ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui, sans-serif';
   ctx.fillText(COLOR[target].name, 74, 54);
   const nameW = ctx.measureText(COLOR[target].name).width;
@@ -1913,7 +2007,7 @@ function drawHUD() {
   const prg = ctx.createLinearGradient(18, 0, W - 18, 0);
   prg.addColorStop(0, '#ffd23f'); prg.addColorStop(0.5, '#ff8a1f'); prg.addColorStop(1, '#ff3d5a');
   ctx.fillStyle = prg; ctx.beginPath(); ctx.roundRect(18, 72, Math.max(7, (W - 36) * Math.min(1, G.dist)), 7, 4); ctx.fill();
-  ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText('👑', W - 18, 80);
+  ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(S.endless && !endlessBossWave(S.stage) ? '🌊' : '👑', W - 18, 80);
   // weapon info
   ctx.textAlign = 'left'; ctx.font = '700 11.5px system-ui, sans-serif'; ctx.fillStyle = '#d8d2ec';
   const wim = IMG['w_' + S.weapon];
@@ -1960,7 +2054,7 @@ function drawHUD() {
     ctx.globalAlpha = a;
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, (TOP + H * 0.33), W, 150);
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '800 18px system-ui, sans-serif';
-    ctx.fillText(`STAGE ${S.stage + 1}`, W / 2, (TOP + H * 0.33) + 34);
+    ctx.fillText(S.endless ? `♾ WAVE ${S.stage + 1}` : `STAGE ${S.stage + 1}`, W / 2, (TOP + H * 0.33) + 34);
     ctx.fillStyle = COLOR[target].hex; ctx.font = '900 40px system-ui, sans-serif';
     ctx.lineWidth = 5; ctx.strokeStyle = '#000';
     ctx.strokeText(_t('hud.target', { color: COLOR[target].name }), W / 2, (TOP + H * 0.33) + 84); ctx.fillText(_t('hud.target', { color: COLOR[target].name }), W / 2, (TOP + H * 0.33) + 84);
@@ -1987,12 +2081,11 @@ async function startDaily() {
   startScreen.classList.add('hidden'); shopScreen.classList.add('hidden'); msgScreen.classList.add('hidden');
   await assetsReady;
   newRun(true); newStage();
-  controls.classList.remove('hidden');
-  document.getElementById('muteBtn').classList.remove('hidden');
+  showGameUi(true);
 }
 function toTitle() {
   S = null; G = null;
-  controls.classList.add('hidden'); document.getElementById('muteBtn').classList.add('hidden');
+  showGameUi(false); paused = false; document.getElementById('pauseScreen').classList.add('hidden');
   msgScreen.classList.add('hidden'); shopScreen.classList.add('hidden');
   stopMusic(0.3); renderStartMeta(); startScreen.classList.remove('hidden');
 }
@@ -2056,8 +2149,14 @@ async function startRun() {
   startScreen.classList.add('hidden'); shopScreen.classList.add('hidden'); msgScreen.classList.add('hidden');
   await assetsReady;
   newRun(); newStage();
-  controls.classList.remove('hidden');
-  document.getElementById('muteBtn').classList.remove('hidden');
+  showGameUi(true);
+}
+async function startEndless() {
+  initAudio();
+  startScreen.classList.add('hidden'); shopScreen.classList.add('hidden'); msgScreen.classList.add('hidden');
+  await assetsReady;
+  newRun(false, true); newStage();
+  showGameUi(true);
 }
 document.getElementById('startBtn').addEventListener('click', startRun);
 document.getElementById('startShop').addEventListener('click', () => { initAudio(); openShop('menu'); });
@@ -2077,6 +2176,7 @@ function renderStartMeta() {
     <div class="mid"><div class="t">${_t('daily.card')} · ${M.icon} ${M.name}</div><div class="d">${M.desc}<br>${_t('daily.weapon', { weapon: WEAPONS[di.weapon].name })} · ${_t('daily.targets', { a: COLOR[di.targets[0]].name, b: COLOR[di.targets[1]].name })}</div>
     <div class="s">${today ? _t('daily.todayBest', { n: dd.best.toLocaleString() }) + ' · ' : ''}${dd.streak ? _t('daily.streak', { n: dd.streak }) : _t('daily.everyday')}${dd.rewarded === di.day ? ' · ' + _t('daily.claimed') : ''}</div></div>
     <div class="btns"><button id="dailyGo">${_t('daily.go')}</button>${HOSTED ? '<button class="alt" id="dailyRank">' + _t('daily.rank') + '</button>' : ''}</div>`;
+  renderSubRow();
   const max = Math.min(META.bestStage, 11);
   if (max < 1) { pick.innerHTML = ''; return; }
   META.startStage = Math.min(META.startStage, max);
@@ -2114,12 +2214,28 @@ document.getElementById('langList').addEventListener('click', async e => {
 document.getElementById('langClose').addEventListener('click', () => langScreen.classList.add('hidden'));
 connectCloud();
 
-function stageClear() {
+function endlessNext() {
+  // wave done: small heal and a coin drip, then straight into the next wave
   G.cleared = true;
+  S.score += S.hp * 20;
+  gainCoins(10 + S.stage * 4);
+  if (!G.hurtAny) META.stats.perfect++;
+  S.stage++;
+  META.endlessBest = Math.max(META.endlessBest, S.stage);
+  checkAch(); saveMeta();
+  S.hp = Math.min(S.maxHp, S.hp + 1);
+  sfx('clear', .6);
+  newStage();
+}
+function stageClear() {
+  if (S.endless) { endlessNext(); return; }
+  G.cleared = true;
+  if (!G.hurtAny) META.stats.perfect++;
+  if (!S.daily && S.diff === 'hard') META.stats.hard++;
   if (S.daily) {
     S.score += S.hp * 50;
     stopMusic(0.3);
-    if (S.stage >= 1) { dailyFinish(true); return; }
+    if (S.stage >= 1) { META.stats.daily++; checkAch(); dailyFinish(true); return; }
     const nt = S.daily.targets[1];
     msgTitle.textContent = _t('daily.stage1');
     msgBody.innerHTML = `<div class="big">${S.score.toLocaleString()}</div><p>${_t('ui.nextTarget', { dot: dot(nt), color: COLOR[nt].name, mix: mixName(nt) })}</p>`;
@@ -2136,7 +2252,7 @@ function stageClear() {
   META.bestStage = Math.max(META.bestStage, S.stage + 1);
   META.bestScore = Math.max(META.bestScore, S.score);
   META.bestByDiff[S.diff] = Math.max(META.bestByDiff[S.diff] || 0, S.score);
-  saveMeta(true);
+  checkAch(); saveMeta(true);
   const nextCfg = stageCfg(S.stage + 1);
   msgTitle.textContent = _t('clear.title', { n: S.stage + 1 });
   msgBody.innerHTML = `<p>${_t('clear.hpBonus', { n: bonus })}</p><div class="big">${S.score.toLocaleString()}</div>
@@ -2153,6 +2269,7 @@ function gameOver() {
   G.over = true;
   if (S.daily) { stopMusic(0.3); sfx('over', .9); dailyFinish(false); return; }
   stopMusic(0.3); sfx('over', .9);
+  if (S.endless) { endlessOver(); return; }
   const newBest = S.score > (META.bestByDiff[S.diff] || 0);
   META.bestByDiff[S.diff] = Math.max(META.bestByDiff[S.diff] || 0, S.score);
   META.bestScore = Math.max(META.bestScore, S.score);
@@ -2172,18 +2289,161 @@ function gameOver() {
   msgScreen.classList.remove('hidden');
 }
 
+function endlessOver() {
+  const wave = S.stage + 1;
+  const newBest = S.score > (META.endlessScore || 0);
+  META.endlessScore = Math.max(META.endlessScore || 0, S.score);
+  META.endlessBest = Math.max(META.endlessBest, S.stage);
+  META.runs++;
+  checkAch(); syncMeta(); saveMeta(true);
+  msgTitle.textContent = _t('endless.over');
+  msgBody.innerHTML = `<p>${_t('endless.reached', { n: wave })}</p><div class="big">${S.score.toLocaleString()}</div>
+    <p>${newBest ? '🏆 <b style="color:#ffd23f">' + _t('endless.newBest') + '</b>' : _t('endless.best', { n: (META.endlessScore || 0).toLocaleString() })}</p>
+    <p class="coinline"><span class="coin"></span> ${_t('over.thisRun')} <b>+${S.runCoins || 0}</b> · ${_t('ui.owned')} <b>${S.coins}</b></p>`;
+  msgBtn.textContent = _t('over.retry'); msgAction = startEndless;
+  msgBtn2.textContent = _t('ui.titleScreen'); msgBtn2.classList.remove('hidden'); msgAction2 = toTitle;
+  msgScreen.classList.remove('hidden');
+}
+
+// ---------- Achievements ----------
+// stat: where the progress comes from; n: goal; c: coin reward. The description key is ad.<stat>.
+const ACH = [
+  { id: 'kill1', ic: '🎨', stat: 'kills', n: 1, c: 10 },
+  { id: 'kill100', ic: '🖌️', stat: 'kills', n: 100, c: 50 },
+  { id: 'kill1000', ic: '🌈', stat: 'kills', n: 1000, c: 200 },
+  { id: 'kill5000', ic: '💥', stat: 'kills', n: 5000, c: 600 },
+  { id: 'boss1', ic: '👑', stat: 'bosses', n: 1, c: 50 },
+  { id: 'boss10', ic: '🐉', stat: 'bosses', n: 10, c: 200 },
+  { id: 'boss50', ic: '🏆', stat: 'bosses', n: 50, c: 700 },
+  { id: 'stage5', ic: '🚩', stat: 'stage', n: 5, c: 100 },
+  { id: 'stage10', ic: '🗺️', stat: 'stage', n: 10, c: 300 },
+  { id: 'combo10', ic: '🔥', stat: 'combo', n: 10, c: 50 },
+  { id: 'combo30', ic: '⚡', stat: 'combo', n: 30, c: 250 },
+  { id: 'perfect', ic: '💖', stat: 'perfect', n: 1, c: 80 },
+  { id: 'perfect10', ic: '💎', stat: 'perfect', n: 10, c: 300 },
+  { id: 'hard', ic: '😈', stat: 'hard', n: 1, c: 120 },
+  { id: 'coins1k', ic: '🪙', stat: 'coins', n: 1000, c: 100 },
+  { id: 'coins10k', ic: '💰', stat: 'coins', n: 10000, c: 500 },
+  { id: 'weap5', ic: '🔫', stat: 'weapons', n: 5, c: 100 },
+  { id: 'weapAll', ic: '🧰', stat: 'weapons', n: 13, c: 600 },
+  { id: 'maxlv', ic: '⭐', stat: 'maxlv', n: 10, c: 300 },
+  { id: 'daily1', ic: '📅', stat: 'daily', n: 1, c: 60 },
+  { id: 'streak7', ic: '🗓️', stat: 'streak', n: 7, c: 300 },
+  { id: 'end5', ic: '🌊', stat: 'endless', n: 5, c: 100 },
+  { id: 'end15', ic: '♾️', stat: 'endless', n: 15, c: 400 },
+  { id: 'gates50', ic: '🚪', stat: 'gates', n: 50, c: 80 },
+  { id: 'thin100', ic: '🧴', stat: 'thinner', n: 100, c: 60 },
+  { id: 'skin', ic: '👕', stat: 'skins', n: 2, c: 50 },
+];
+function achValue(stat) {
+  const st = META.stats;
+  switch (stat) {
+    case 'stage': return META.bestStage;
+    case 'coins': return META.totalCoins;
+    case 'weapons': return Object.keys(META.owned).length;
+    case 'maxlv': return Math.max(...Object.values(META.owned));
+    case 'streak': return META.daily.streak;
+    case 'endless': return META.endlessBest;
+    case 'skins': return Object.keys(META.skins).length;
+    default: return st[stat] || 0;
+  }
+}
+const achDesc = a => _t('ad.' + a.stat, { n: a.n.toLocaleString() });
+const toastQ = [];
+let toastBusy = false;
+function toast(html) {
+  toastQ.push(html); if (toastBusy) return;
+  const el = document.getElementById('toast');
+  const next = () => {
+    if (!toastQ.length) { toastBusy = false; return; }
+    toastBusy = true; el.innerHTML = toastQ.shift(); el.classList.add('show');
+    setTimeout(() => { el.classList.remove('show'); setTimeout(next, 400); }, 2600);
+  };
+  next();
+}
+function checkAch() {
+  for (const a of ACH) {
+    if (META.ach[a.id] || achValue(a.stat) < a.n) continue;
+    META.ach[a.id] = Date.now();
+    if (S && !S.preview) { S.coins += a.c; META.coins = S.coins; } else { META.coins += a.c; if (S) S.coins = META.coins; }
+    toast(`${a.ic} ${_t('ach.unlocked')}<small>${achDesc(a)} · +${a.c}</small>`);
+    sfx('powerup', .5); vib(30);
+    saveMeta();
+  }
+}
+function renderAch() {
+  const done = ACH.filter(a => META.ach[a.id]).length;
+  document.getElementById('achCount').textContent = done + '/' + ACH.length;
+  document.getElementById('achList').innerHTML = ACH.map(a => {
+    const ok = !!META.ach[a.id], v = Math.min(a.n, achValue(a.stat));
+    return `<div class="ach ${ok ? 'done' : 'locked'}"><div class="ic">${a.ic}</div>
+      <div class="mid"><div class="nm">${achDesc(a)}</div>${ok ? '' : `<div class="bar"><i style="width:${Math.round(v / a.n * 100)}%"></i></div><div class="pr">${v.toLocaleString()} / ${a.n.toLocaleString()}</div>`}</div>
+      <div class="rw">${ok ? '✅' : '<span class="coin"></span>' + a.c}</div></div>`;
+  }).join('');
+}
+document.getElementById('achBtn').addEventListener('click', () => { checkAch(); renderAch(); document.getElementById('achScreen').classList.remove('hidden'); });
+document.getElementById('achClose').addEventListener('click', () => { document.getElementById('achScreen').classList.add('hidden'); renderStartMeta(); });
+document.getElementById('endlessBtn').addEventListener('click', startEndless);
+function renderSubRow() {
+  document.getElementById('endlessBtn').innerHTML = `♾ ${_t('endless.title')}<small>${META.endlessBest ? _t('endless.bestWave', { n: META.endlessBest + 1 }) : _t('endless.desc')}</small>`;
+  document.getElementById('achBtn').innerHTML = `🏅 ${_t('ach.short')}<small>${ACH.filter(a => META.ach[a.id]).length}/${ACH.length}</small>`;
+  document.getElementById('setBtn').innerHTML = `⚙️ ${_t('set.short')}<small>🎵 ${SET.music ? 'ON' : 'OFF'} · 🔊 ${SET.sfx ? 'ON' : 'OFF'}</small>`;
+  const sk = SKINS.find(k => k.id === META.skin);
+  const hp = document.querySelector('.h-player'); if (hp && sk) { const src = 'assets/' + sk.img + '.webp'; if (!hp.src.endsWith(src)) hp.src = src; }
+}
+
 // ---------- Loop ----------
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (G) update(dt);
+  if (G && !paused) update(dt);
   draw();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
-document.getElementById('muteBtn').addEventListener('click', e => { e.stopPropagation(); initAudio(); setMuted(!muted); });
-setMuted(muted);
+// ---------- Pause + settings ----------
+let paused = false, pauseFromTitle = false;
+const pauseScreen = document.getElementById('pauseScreen'), pauseBtn = document.getElementById('pauseBtn');
+function showGameUi(on) { controls.classList.toggle('hidden', !on); pauseBtn.classList.toggle('hidden', !on); }
+const inPlay = () => G && S && !S.preview && !G.over && !G.cleared && msgScreen.classList.contains('hidden') && shopScreen.classList.contains('hidden');
+function renderSettings() {
+  const rows = [['music', '🎵', 'set.music'], ['sfx', '🔊', 'set.sfx'], ['vib', '📳', 'set.vib']];
+  document.getElementById('setList').innerHTML = rows.map(([k, ic, key]) =>
+    `<div class="set-row"><span>${ic} ${_t(key)}</span><button class="switch" role="switch" data-set="${k}" aria-checked="${!!SET[k]}" aria-label="${_t(key)}"></button></div>`).join('');
+}
+function openPause(fromTitle) {
+  pauseFromTitle = !!fromTitle;
+  if (!fromTitle) { if (!inPlay() || paused) return; paused = true; if (actx && actx.state === 'running') actx.suspend(); }
+  document.getElementById('pauseTitle').textContent = fromTitle ? _t('set.title') : _t('pause.title');
+  document.getElementById('pauseResume').textContent = fromTitle ? _t('ui.close') : _t('pause.resume');
+  const q = document.getElementById('pauseQuit'); q.textContent = _t('ui.titleScreen'); q.classList.toggle('hidden', !!fromTitle);
+  renderSettings();
+  pauseScreen.classList.remove('hidden');
+}
+function closePause() {
+  pauseScreen.classList.add('hidden');
+  if (paused) { paused = false; last = performance.now(); if (actx) actx.resume(); }
+}
+pauseBtn.addEventListener('click', e => { e.stopPropagation(); openPause(false); });
+document.getElementById('pauseResume').addEventListener('click', closePause);
+document.getElementById('pauseQuit').addEventListener('click', () => {
+  closePause();
+  if (S && S.endless && G) { G.over = true; stopMusic(0.3); endlessOver(); return; }   // endless keeps its record
+  syncMeta(); saveMeta(true); toTitle();
+});
+document.getElementById('setList').addEventListener('click', e => {
+  const b = e.target.closest('[data-set]'); if (!b) return;
+  SET[b.dataset.set] = !SET[b.dataset.set]; saveSettings(); applyAudio();
+  if (b.dataset.set === 'vib') vib(40);
+  renderSettings();
+});
+document.getElementById('setBtn').addEventListener('click', () => { initAudio(); openPause(true); });
+document.getElementById('pauseResume').addEventListener('click', () => { if (pauseFromTitle) renderSubRow(); });
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (paused) closePause(); else openPause(false); }
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') openPause(false); });
 
 // ---------- Upgrade shop ----------
 const WEAPON_PRICE = { pistol: 0, shotgun: 60, gatling: 80, spray: 90, bazooka: 100, laser: 120, bounce: 120, boomerang: 130, homing: 140, roller: 150, chain: 170, mortar: 190, twin: 240 };
@@ -2227,8 +2487,17 @@ function renderShop() {
   document.getElementById('shopNote').innerHTML = _t('shop.note', { weapon: '<b>' + WEAPONS[S.equip].name + '</b>' });
   document.getElementById('tabWeapons').classList.toggle('sel', shopTab === 'weapons');
   document.getElementById('tabPerks').classList.toggle('sel', shopTab === 'perks');
+  document.getElementById('tabSkins').classList.toggle('sel', shopTab === 'skins');
   shopList.classList.toggle('perks', shopTab === 'perks');
-  if (shopTab === 'weapons') {
+  if (shopTab === 'skins') {
+    shopList.innerHTML = SKINS.map(k => {
+      const own = !!META.skins[k.id], eq = META.skin === k.id;
+      const btn = !own ? `<button class="sbtn" data-act="skin" data-k="${k.id}" ${S.coins < k.price ? 'disabled' : ''}><span class="coin"></span>${k.price} ${_t('shop.buy')}</button>`
+        : eq ? `<button class="sbtn ok" disabled>${_t('shop.equipped')}</button>` : `<button class="sbtn alt" data-act="skin" data-k="${k.id}">${_t('shop.equip')}</button>`;
+      return `<div class="item ${eq ? 'equipped' : ''} ${own ? '' : 'locked'}"><img class="skin-img" src="assets/${k.img}.webp" alt="">
+        <div class="nm">${_t('sk.' + k.id)}</div><div class="row">${btn}</div></div>`;
+    }).join('');
+  } else if (shopTab === 'weapons') {
     shopList.innerHTML = Object.keys(WEAPONS).map(w => {
       const lv = S.owned[w] || 0, eq = S.equip === w;
       let btns;
@@ -2267,6 +2536,12 @@ shopList.addEventListener('click', e => {
   if (act === 'buy' && spend(WEAPON_PRICE[w], b)) { S.owned[w] = 1; S.equip = w; }
   if (act === 'up' && spend(upCost(S.owned[w]), b)) S.owned[w]++;
   if (act === 'eq') { S.equip = w; syncMeta(); beep(660, .06, 'triangle', .04); }
+  if (act === 'skin') {
+    const k = SKINS.find(x => x.id === b.dataset.k);
+    if (META.skins[k.id]) { META.skin = k.id; beep(660, .06, 'triangle', .04); }
+    else if (spend(k.price, b)) { META.skins[k.id] = 1; META.skin = k.id; }
+    saveMeta();
+  }
   if (act === 'perk') {
     const p = PERKS.find(x => x.id === b.dataset.p), lv = p.id === 'heal' ? 0 : S.perm[p.id];
     if (spend(p.cost(lv), b)) {
@@ -2275,16 +2550,17 @@ shopList.addEventListener('click', e => {
       syncMeta();
     }
   }
-  syncMeta();
+  syncMeta(); checkAch();
   renderShop();
 });
 document.getElementById('tabWeapons').addEventListener('click', () => { shopTab = 'weapons'; renderShop(); });
 document.getElementById('tabPerks').addEventListener('click', () => { shopTab = 'perks'; renderShop(); });
+document.getElementById('tabSkins').addEventListener('click', () => { shopTab = 'skins'; renderShop(); });
 document.getElementById('shopNext').addEventListener('click', () => {
   shopScreen.classList.add('hidden');
   syncMeta(); saveMeta(true);
   if (shopMode === 'stage') { S.stage++; newStage(); }
-  else startRun();
+  else { S = null; startRun(); }
 });
 
 // apply the language last: it touches tables defined throughout the script
@@ -2292,7 +2568,7 @@ applyLang();
 const firstLang = pickLang(); if (firstLang !== 'en') setLang(firstLang);
 
 // test hook
-window.__pbr = { get S() { return S; }, get G() { return G; }, get META() { return META; }, makeEnemy: (...a) => makeEnemy(...a), newStage: () => newStage(), spawnBoss: () => spawnBoss(), spawnObstacle: () => spawnObstacle(), stageClear: () => stageClear(), audio: () => ({ loaded: Object.keys(BUF), music: currentMusic, state: actx && actx.state }) };
+window.__pbr = { get S() { return S; }, get G() { return G; }, get META() { return META; }, makeEnemy: (...a) => makeEnemy(...a), newStage: () => newStage(), spawnBoss: () => spawnBoss(), spawnObstacle: () => spawnObstacle(), stageClear: () => stageClear(), endlessNext: () => endlessNext(), pause: () => openPause(false), get paused() { return paused; }, checkAch: () => checkAch(), audio: () => ({ loaded: Object.keys(BUF), music: currentMusic, state: actx && actx.state }) };
 })();
 </script>
 </body>

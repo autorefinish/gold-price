@@ -1,0 +1,31 @@
+# Strings added in v1.4.0 (endless mode, achievements, pause/settings, skins).
+NEW = {
+ "pause.title": "⏸ Paused", "pause.resume": "Resume",
+ "set.title": "⚙️ Settings", "set.short": "Settings", "set.music": "Music", "set.sfx": "Sound effects", "set.vib": "Vibration",
+ "ach.title": "🏅 Achievements", "ach.short": "Achievements", "ach.unlocked": "Achievement unlocked!",
+ "ad.kills": "Monsters painted: {n}", "ad.bosses": "Bosses defeated: {n}", "ad.stage": "Stages cleared: {n}",
+ "ad.combo": "Best combo: {n}", "ad.perfect": "Flawless clears (no hearts lost): {n}", "ad.hard": "Stages cleared on Hard: {n}",
+ "ad.coins": "Total coins earned: {n}", "ad.weapons": "Weapons owned: {n}", "ad.maxlv": "Weapon level: Lv {n}",
+ "ad.daily": "Daily challenges completed: {n}", "ad.streak": "Daily streak: {n} days", "ad.endless": "Endless waves cleared: {n}",
+ "ad.gates": "Gates driven through: {n}", "ad.thinner": "Thinner shots used: {n}", "ad.skins": "Skins owned: {n}",
+ "endless.title": "Endless", "endless.desc": "Survive the waves", "endless.bestWave": "Best wave {n}",
+ "endless.over": "♾ Endless over", "endless.reached": "Reached WAVE {n}", "endless.newBest": "New Endless best!",
+ "endless.best": "Endless best {n}", "hud.endless": "♾ ENDLESS · WAVE {n} · Target",
+ "shop.skins": "Skins", "sk.default": "Painter", "sk.ninja": "Ninja", "sk.pirate": "Pirate", "sk.astro": "Astronaut",
+ "sk.knight": "Knight", "sk.robot": "Gold Robot",
+}
+KO = {
+ "pause.title": "⏸ 일시정지", "pause.resume": "계속하기",
+ "set.title": "⚙️ 설정", "set.short": "설정", "set.music": "음악", "set.sfx": "효과음", "set.vib": "진동",
+ "ach.title": "🏅 업적", "ach.short": "업적", "ach.unlocked": "업적 달성!",
+ "ad.kills": "적 칠하기: {n}", "ad.bosses": "보스 처치: {n}", "ad.stage": "스테이지 클리어: {n}",
+ "ad.combo": "최고 콤보: {n}", "ad.perfect": "노데미지 클리어 (하트 그대로): {n}", "ad.hard": "어려움 난이도 클리어: {n}",
+ "ad.coins": "누적 코인 획득: {n}", "ad.weapons": "보유 무기: {n}", "ad.maxlv": "무기 레벨: Lv {n}",
+ "ad.daily": "일일 도전 완료: {n}", "ad.streak": "일일 도전 연속: {n}일", "ad.endless": "무한 모드 웨이브 돌파: {n}",
+ "ad.gates": "게이트 통과: {n}", "ad.thinner": "신너 사용: {n}", "ad.skins": "보유 스킨: {n}",
+ "endless.title": "무한 모드", "endless.desc": "끝없는 웨이브에서 버티기", "endless.bestWave": "최고 웨이브 {n}",
+ "endless.over": "♾ 무한 모드 종료", "endless.reached": "WAVE {n} 도달", "endless.newBest": "무한 모드 최고 기록!",
+ "endless.best": "무한 모드 최고 {n}", "hud.endless": "♾ 무한 · WAVE {n} · 목표",
+ "shop.skins": "스킨", "sk.default": "페인터", "sk.ninja": "닌자", "sk.pirate": "해적", "sk.astro": "우주비행사",
+ "sk.knight": "기사", "sk.robot": "황금 로봇",
+}
